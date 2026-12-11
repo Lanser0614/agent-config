@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Added seven focused skills for PHP/Laravel, JVM/Spring, TypeScript, data stores, messaging and integrations, backend domains, and service runtime.
+- Extended project discovery, implementation and review with task-level context, risk calibration and criteria for architectural safeguards. Added routing scenarios, local link and attribution validation, and isolation checks for the expanded catalog.
+- Documented pinned upstream adaptations and preserved license notices in `docs/licenses/`.
+
 - Codex: generic include list `codex-includes.txt` (or `AGENT_CONFIG_CODEX_INCLUDES`). Listed Markdown files are embedded into the managed block after RTK.md; duplicates and missing files are skipped; doctor fails on stale copies and relative paths and suggests the list for unresolved `@path` lines. Behavior without a list is unchanged.
 - Portability: smoke test reads file modes with GNU `stat -c` and falls back to BSD `stat -f`, so `make test` passes on Linux as well as macOS.
 

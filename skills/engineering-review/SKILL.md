@@ -21,6 +21,8 @@ Default: the current uncommitted diff (`git diff`, `git diff --staged`), or the 
 
 For ordinary review, follow the diff and impacted paths. For a requested or risk-driven audit, trace cross-module and operational implications with additional evidence. File or diff size alone is insufficient for a finding.
 
+Use project-discovery's context selection for material changes. Assess task risk from the affected operation, then review the relevant domain and technology boundaries. A high-risk area can warrant deeper checks even in a one-line diff. In simplicity findings, name the maintenance cost and the existing convention or framework feature that can meet the requirement. Preserve abstractions used by existing callers.
+
 ## Severity
 
 - **Critical**: security hole, data loss/corruption, money or production outage risk.

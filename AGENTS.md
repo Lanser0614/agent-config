@@ -111,4 +111,6 @@ Choose a skill by the actual intent and project constraints. Load only what help
 
 «Объясни PR» asks for change comprehension. «Покрой тестами» routes to testing. «Доведи до конца» means finish implementation and verify the outcome; load verification if it adds useful detail.
 
+For substantial engineering tasks, use project-discovery to confirm the affected module's stack, architecture and domain, then assess the operation's risk. Start with the task skill and load only the specialist guidance the evidence calls for. Reuse prior discovery within the session and inspect only what the change affects. Match safeguards and verification to the risk and project rules. Ordinary changes use existing conventions and framework capabilities.
+
 The rules in this file apply even when no skill is loaded.

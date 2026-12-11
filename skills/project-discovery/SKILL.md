@@ -7,6 +7,8 @@ description: Use when opening or starting work in an unfamiliar or rarely visite
 
 Build a compact, factual model of the repository before changing it. This skill never writes, renames or deletes project files, never changes git state, and never stores project knowledge in global configuration or global memory.
 
+For a small change, inspect the applicable instructions, affected entry point and neighboring code. Reuse verified details from earlier in the session. For substantial implementation or review, use [context selection](references/context-selection.md) to classify the affected module and operation, assess risk and select specialist guidance.
+
 ## 1. Existing instructions (always first)
 
 Read and obey, in this order: `AGENTS.override.md`, `AGENTS.md`, `CLAUDE.md`, `CLAUDE.local.md`, root `SKILL.md`, `.claude/` (skills, rules), `.agents/skills/`, `.opencode/`, `.cursorrules`, `.github/copilot-instructions.md`, `CONTRIBUTING.md`, nested `AGENTS.md`/`CLAUDE.md` in the area you will touch.
@@ -58,9 +60,10 @@ From project instructions, `Makefile`, composer/npm scripts, Gradle/Maven tasks,
 - Targeted reads only: `rg --files`, `rg -l`, listings excluding `vendor`, `node_modules`, `build`, `target`, `dist`, `.gradle`, `storage`, caches. Stop once you know enough for the task.
 - Never open `.env*` contents beyond key names/hosts (except `.env.example`), keys, credentials.
 - Separate facts from assumptions.
+- Record technology and architecture at the level where they apply. A dependency or business domain elsewhere in the repository is insufficient to activate its guidance.
 
 ## Output
 
-Keep an internal summary (share only when asked): stack, architecture/modules, constraints, project restrictions, commands, test-isolation status (isolated / shared / unknown), conventions, git state.
+Keep a session-only summary: affected module and operation, stack and versions, architecture, confirmed domain constraints, material risk and evidence, applicable project restrictions, checks and test isolation, and open assumptions. Share what the task or user needs.
 
 Creating or updating project instruction files is a separate task: do it only when the user explicitly asks, never overwrite existing files, and propose diffs for existing ones.

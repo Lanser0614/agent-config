@@ -54,9 +54,20 @@ ok "Makefile targets present"
 count=0
 while IFS= read -r s; do
   count=$((count + 1))
-  if msg="$(validate_skill "$SKILLS_SRC/$s")"; then ok "skill $s: frontmatter valid"; else fail "$msg"; fi
+  if msg="$(validate_skill "$SKILLS_SRC/$s")"; then ok "skill $s: frontmatter and local links valid"; else fail "$msg"; fi
 done < <(skill_names)
 info "$count skills in $SKILLS_SRC"
+
+if msg="$(ruby "$REPO_DIR/scripts/validate-skill.rb" --sources "$REPO_DIR/docs/upstream-sources.md" 2>&1)"; then
+  ok "upstream revisions and license links valid"
+else
+  fail "$msg"
+fi
+if msg="$(ruby "$REPO_DIR/scripts/validate-skill.rb" --links "$REPO_DIR/README.md" "$REPO_DIR"/docs/*.md 2>&1)"; then
+  ok "documentation links valid"
+else
+  fail "$msg"
+fi
 
 if grep -rIlE '(api[_-]?key|secret|token|password)[[:space:]]*[:=][[:space:]]*[A-Za-z0-9/+_-]{16,}' \
      --exclude-dir=.git "$REPO_DIR" >/dev/null 2>&1; then
@@ -212,7 +223,7 @@ if [ "$RUNTIME" = 1 ]; then
     rm -f "$out"
   fi
   if agent_installed claude; then
-    info "claude: no offline introspection command; verify inside a session with /skills and /memory"
+    info "claude: file/link checks complete; check session discovery with /skills and /memory"
   fi
 fi
 

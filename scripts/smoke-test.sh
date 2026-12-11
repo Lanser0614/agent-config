@@ -32,12 +32,26 @@ orig_claude="$(cat "$H/.claude/CLAUDE.md")"; orig_codex="$(cat "$H/.codex/AGENTS
 
 echo "== repo validation"
 check "doctor --repo-only passes" 'q "$SCRIPTS/doctor.sh" --repo-only'
-for required in browser-testing codebase-indexer project-change-intelligence; do
+for required in implementation debugging engineering-review project-discovery \
+  project-change-intelligence codebase-indexer browser-testing testing verification \
+  php-laravel-engineering jvm-spring-engineering typescript-engineering data-store-engineering \
+  messaging-integrations backend-domain-engineering service-runtime-engineering; do
   check "ships $required" '[ -f "$REPO/skills/$required/SKILL.md" ]'
 done
 mkdir -p "$T/invalid-yaml"
 printf -- '---\nname: invalid-yaml\ndescription: [unclosed\n---\n' > "$T/invalid-yaml/SKILL.md"
 check "malformed skill YAML rejected" '! q ruby "$SCRIPTS/validate-skill.rb" "$T/invalid-yaml"'
+mkdir -p "$T/invalid-skill"
+printf -- '---\nname: testing\ndescription: duplicate name\n---\n' > "$T/invalid-skill/SKILL.md"
+check "name mismatch prevents duplicate name" '! q ruby "$SCRIPTS/validate-skill.rb" "$T/invalid-skill"'
+printf -- '---\nname: invalid-skill\ndescription: checks references\n---\n\n[missing](references/absent.md)\n' > "$T/invalid-skill/SKILL.md"
+check "broken skill reference rejected" '! q ruby "$SCRIPTS/validate-skill.rb" "$T/invalid-skill"'
+printf '%s\n' '| Репозиторий | Ревизия | Лицензия |' '|---|---|---|' \
+  '| [org/fake](https://github.com/org/fake) | [main](https://github.com/org/fake/commit/main) | [MIT](licenses/fake.txt) |' > "$T/sources.md"
+check "missing upstream license rejected" '! q ruby "$SCRIPTS/validate-skill.rb" --sources "$T/sources.md" && grep -q "broken local link licenses/fake.txt" "$T/last.log"'
+mkdir -p "$T/licenses"
+printf 'license fixture\n' > "$T/licenses/fake.txt"
+check "unpinned upstream revision rejected" '! q ruby "$SCRIPTS/validate-skill.rb" --sources "$T/sources.md" && grep -q "invalid revision or license reference" "$T/last.log"'
 
 
 echo "== dry-run install"

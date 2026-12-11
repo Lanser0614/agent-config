@@ -11,13 +11,13 @@ Deliver the smallest correct change that fits the existing codebase, then prove 
 
 1. Pin down the requested outcome and the observable behavior that must change.
 2. Read the relevant project instructions (`AGENTS.md`, `CLAUDE.md`, project skills, the docs/ADR/design they point to for this area).
-3. Locate the affected code with targeted search; read the entry point and the nearest neighbors.
+3. Locate the affected code with targeted search. For substantial changes, use project-discovery's context selection to confirm stack, architecture, domain and risk, then load the relevant specialist guidance.
 4. Note local conventions: layering, naming, DTO/validation style, error handling, test style.
 5. Check usages and dependents of anything you will change (callers, events, jobs, API consumers, migrations).
 6. Implement the smallest correct solution in the style of the surrounding code.
 7. Keep behavior outside the requested change identical.
 8. Add or update tests for the changed behavior (see the `testing` skill when needed).
-9. Run the relevant checks; fix what you broke.
+9. Run permitted checks at the depth warranted by the risk and project rules. For high-risk changes, exercise relevant retries, partial failures, concurrent updates or recovery in an isolated environment.
 10. Review your own diff before reporting.
 
 ## Rules
@@ -34,6 +34,8 @@ Deliver the smallest correct change that fits the existing codebase, then prove 
 - **History-sensitive domains** (money, audit, ledgers): follow the project's rules; prefer compensating records over overwriting facts.
 
 Remove complexity at its source. Prefer direct code and existing canonical helpers over pass-through wrappers. Check for duplicate business logic and minimize new concepts. During cleanup preserve observable behavior, including atomic updates and idempotent retries. Use additional quality tools only when requested or required by the project.
+
+Before adding a dependency, layer, interface, factory or architectural pattern, identify the current failure mode or business requirement it solves. Compare it with existing code and framework capabilities, and account for maintenance and test cost. Keep established abstractions that serve real callers. Use the pattern decisions in backend-domain-engineering when the choice materially affects the design.
 
 ## Done when
 

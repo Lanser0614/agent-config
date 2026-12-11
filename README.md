@@ -1,7 +1,7 @@
 # agent-config — персональный Agent Harness
 
 Единый источник правил и навыков для AI-агентов **Claude Code**, **Codex** и **OpenCode** на macOS.
-Агент получает: как со мной работать (глобальный `AGENTS.md`), как выполнять типовые инженерные задачи (9 штатных skills), а проектные знания берёт из `AGENTS.md` проекта.
+Агент получает общие правила работы из глобального `AGENTS.md`, девять навыков для типовых задач и семь инженерных навыков для конкретного стека или домена. Проектные требования остаются в `AGENTS.md` проекта.
 
 Без TDD-обязаловки, веток, worktree, брейнштормов и согласований на рутину. Коммиты/push — только по явной просьбе.
 
@@ -21,6 +21,7 @@
 - «Что поменялось за неделю?» и «Объясни PR» загружают `project-change-intelligence` для анализа поведения по Git и PR.
 - «Кто вызывает этот метод?» использует `codebase-indexer` в больших репозиториях. Команда `agent-index update --project .` строит или обновляет приватный индекс, а `agent-index find --project . Имя` ищет символы.
 - «Проверь UI» загружает `browser-testing` для функциональной проверки в изолированной среде доступным браузерным инструментом.
+- Laravel/PHP, Java/Kotlin/Spring, TypeScript, SQL/Redis, Kafka и внешние API получают узкие справочники. Для значимых задач агент выбирает их по стеку модуля, операции и риску. Например, вывод списка курьеров использует обычный REST workflow, а повторный расчёт выплат требует точности, воспроизводимости и аудита.
 
 Установка harness использует Bash 3.2+, Ruby с Psych/YAML и стандартные утилиты macOS. На Linux `make test` тоже проходит (проверено на Ubuntu 24.04, Bash 5.2); там нужен пакет `ruby`. Для индекса нужны Git и Python 3.9+. Пакеты Tree-sitter и браузерные инструменты подключаются отдельно по необходимости. [Использование и ограничения](docs/skills.md) · [Атрибуция upstream](docs/upstream-sources.md)
 
@@ -30,7 +31,7 @@
 ~/Documents/
 ├── agent-config/          # этот репозиторий (можно хранить в приватном GitHub)
 │   ├── AGENTS.md          # глобальные правила (канонический источник)
-│   ├── skills/            # девять независимых skills, включая локальный indexer
+│   ├── skills/            # 16 skills, включая локальный indexer
 │   ├── templates/         # AGENTS.md, CLAUDE.md, SKILL.md для новых проектов
 │   ├── scripts/           # install, doctor, update, uninstall, init-project, smoke-test (+ lib.sh)
 │   └── docs/              # architecture, configuration, skills, migration, troubleshooting, upstream-sources
