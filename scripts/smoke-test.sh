@@ -35,7 +35,7 @@ check "doctor --repo-only passes" 'q "$SCRIPTS/doctor.sh" --repo-only'
 for required in implementation debugging engineering-review project-discovery \
   project-change-intelligence codebase-indexer browser-testing testing verification \
   php-laravel-engineering jvm-spring-engineering typescript-engineering data-store-engineering \
-  messaging-integrations backend-domain-engineering service-runtime-engineering; do
+  messaging-integrations backend-domain-engineering service-runtime-engineering parallel-development; do
   check "ships $required" '[ -f "$REPO/skills/$required/SKILL.md" ]'
 done
 mkdir -p "$T/invalid-yaml"
@@ -147,6 +147,79 @@ check "existing files not overwritten" 'q "$SCRIPTS/init-project.sh" "$E" && [ "
 F="$T/proj claude-only"; mkdir -p "$F"; printf 'ONLY CLAUDE\n' > "$F/CLAUDE.md"
 check "CLAUDE.md-only project gets no template AGENTS.md" 'q "$SCRIPTS/init-project.sh" "$F" && [ ! -e "$F/AGENTS.md" ]'
 check "init refuses non-directory" '! q "$SCRIPTS/init-project.sh" "$T/missing"'
+
+echo "== parallel workflow (disposable Git fixture)"
+fixture_git() (
+  unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_CONFIG_COUNT GIT_CONFIG_PARAMETERS
+  GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git -c user.name=Fixture -c user.email=fixture@example.invalid "$@"
+)
+parallel_primary="$T/parallel primary"
+parallel_foreign="$T/parallel foreign"
+parallel_one="$T/parallel orders"
+parallel_two="$T/parallel messages"
+fixture_git init -q --template= "$parallel_primary"
+printf 'project branch policy\n' > "$parallel_primary/AGENTS.md"
+printf '@AGENTS.md\n' > "$parallel_primary/CLAUDE.md"
+printf 'selected base\n' > "$parallel_primary/source.txt"
+fixture_git -C "$parallel_primary" add -- AGENTS.md CLAUDE.md source.txt
+parallel_tree="$(fixture_git -C "$parallel_primary" write-tree)"
+parallel_base="$(fixture_git -C "$parallel_primary" commit-tree "$parallel_tree" -m 'Fixture base')"
+fixture_git -C "$parallel_primary" update-ref HEAD "$parallel_base"
+printf 'primary tip\n' > "$parallel_primary/source.txt"
+fixture_git -C "$parallel_primary" add -- source.txt
+parallel_tree="$(fixture_git -C "$parallel_primary" write-tree)"
+parallel_tip="$(fixture_git -C "$parallel_primary" commit-tree "$parallel_tree" -p "$parallel_base" -m 'Fixture primary tip')"
+fixture_git -C "$parallel_primary" update-ref HEAD "$parallel_tip"
+fixture_git -C "$parallel_primary" worktree add --quiet --detach "$parallel_foreign" "$parallel_tip"
+printf 'local policy draft\n' >> "$parallel_primary/AGENTS.md"
+fixture_git -C "$parallel_primary" add -- AGENTS.md
+printf 'local source edit\n' >> "$parallel_primary/source.txt"
+printf 'local scratch data\n' > "$parallel_primary/scratch.txt"
+parallel_status="$(fixture_git -C "$parallel_primary" status --porcelain)"
+parallel_diff="$(fixture_git -C "$parallel_primary" diff HEAD --)"
+parallel_worktrees="$(fixture_git -C "$parallel_primary" worktree list --porcelain)"
+
+check "dry-run preserves the primary checkout and existing worktrees" '
+  (cd "$parallel_primary" && q "$SCRIPTS/update.sh" --dry-run) &&
+  [ "$(fixture_git -C "$parallel_primary" worktree list --porcelain)" = "$parallel_worktrees" ] &&
+  [ "$(fixture_git -C "$parallel_primary" status --porcelain)" = "$parallel_status" ] &&
+  [ "$(fixture_git -C "$parallel_primary" diff HEAD --)" = "$parallel_diff" ]
+'
+check "independent worktrees use the explicit base rather than the dirty primary tip" '
+  q fixture_git -C "$parallel_primary" worktree add -b fixture/orders "$parallel_one" "$parallel_base" &&
+  q fixture_git -C "$parallel_primary" worktree add --detach "$parallel_two" "$parallel_base" &&
+  [ "$(fixture_git -C "$parallel_one" rev-parse HEAD)" = "$parallel_base" ] &&
+  [ "$(fixture_git -C "$parallel_two" rev-parse HEAD)" = "$parallel_base" ] &&
+  [ "$(cat "$parallel_one/AGENTS.md")" = "project branch policy" ] &&
+  [ "$(cat "$parallel_two/source.txt")" = "selected base" ] &&
+  [ ! -e "$parallel_two/scratch.txt" ]
+'
+check "Git rejects path and checked-out branch collisions" '
+  ! q fixture_git -C "$parallel_primary" worktree add --detach "$parallel_one" "$parallel_base" &&
+  ! q fixture_git -C "$parallel_primary" worktree add "$T/parallel collision" fixture/orders &&
+  [ ! -e "$T/parallel collision" ]
+'
+printf 'worker output\n' >> "$parallel_one/source.txt"
+printf 'new worker file\n' > "$parallel_one/new.txt"
+check "normal removal refuses a dirty worktree" '
+  ! q fixture_git -C "$parallel_primary" worktree remove "$parallel_one" &&
+  [ "$(cat "$parallel_one/new.txt")" = "new worker file" ] &&
+  grep -qx "worker output" "$parallel_one/source.txt"
+'
+check "normal cleanup of a clean worker retains the foreign and dirty worktrees" '
+  q fixture_git -C "$parallel_primary" worktree remove "$parallel_two" &&
+  [ ! -e "$parallel_two" ] &&
+  [ -e "$parallel_foreign/.git" ] &&
+  [ -e "$parallel_one/.git" ]
+'
+check "primary HEAD, staged instructions and local edits are preserved" '
+  [ "$(fixture_git -C "$parallel_primary" rev-parse HEAD)" = "$parallel_tip" ] &&
+  [ "$(fixture_git -C "$parallel_primary" status --porcelain)" = "$parallel_status" ] &&
+  [ "$(fixture_git -C "$parallel_primary" diff HEAD --)" = "$parallel_diff" ] &&
+  [ "$(cat "$parallel_primary/scratch.txt")" = "local scratch data" ] &&
+  [ "$(cat "$parallel_primary/CLAUDE.md")" = "@AGENTS.md" ] &&
+  [ "$(cat "$parallel_foreign/source.txt")" = "primary tip" ]
+'
 
 echo "== uninstall"
 mkdir -p "$H/.cache/agent-config/projects"

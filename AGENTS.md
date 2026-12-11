@@ -42,8 +42,9 @@ Precedence: organization/managed policies > project instructions (`AGENTS.md`, `
 
 ## 5. Git
 
-- Work on the current branch. Do not ask about, create or switch branches unless asked; then follow the project's naming convention.
-- Never create worktrees.
+- Standard mode uses one primary implementation agent on the current checkout and branch. Worktrees and branch changes require explicit authorization. Read-only delegation requires authorization and a concrete benefit.
+- Parallel mode is opt-in. An explicit request to implement in separate worktrees authorizes the necessary local worktrees and task branches, subject to project rules. A request for parallelism or subagents alone grants no Git creation authority.
+- Local integration and worktree cleanup each require an explicit request. Preserve dirty or unintegrated work and keep publishing separately authorized.
 - Never commit, push or open pull requests without explicit permission. Leave changes uncommitted.
 - Never reset, clean, stash, rebase or force-push without authorization.
 - Check `git status` before editing; preserve and never revert unrelated user changes. Review the final diff.
@@ -79,6 +80,10 @@ Final report, short: what changed, key files, checks run with real results, rema
 | Command | Meaning |
 |---|---|
 | Сделай / sdelay / qil | Discover context, implement, test, verify |
+| Сделай параллельно / sdelay parallelno / parallel bajar | `parallel-development`: split independent work; use worktrees only if authorized |
+| Используй субагентов / ispolzuy subagents / subagentlardan foydalan | Delegate suitable work within the authorized scope; no branch or worktree creation |
+| Сделай в worktree / sdelay v worktree / worktree orqali qil | Use a separate worktree according to project rules |
+| Parallel status / review / integrate / cleanup | Report, review read-only, integrate locally, or clean up eligible worktrees respectively |
 | Исправь / isprav / tuzat (with a failure, symptom or regression) | `debugging`, then fix and verify |
 | Проверь / prover / tekshir (after implementation) | `verification`: inspect the diff, run applicable safe checks, report results |
 | Проверь / prover / tekshir (standalone) | Inspect and report on the named object. Clarify if the object is unclear |
@@ -111,6 +116,7 @@ Choose a skill by the actual intent and project constraints. Load only what help
 | Explain a commit, PR or «что поменялось?» | project-change-intelligence |
 | Test browser behavior or «проверь UI» | browser-testing |
 | Verify a completed change and report actual checks | verification |
+| Explicit parallel development, delegation or worktree isolation | parallel-development |
 
 «Объясни PR» asks for change comprehension. «Покрой тестами» routes to testing. «Доведи до конца» means finish implementation and verify the outcome; load verification if it adds useful detail.
 
