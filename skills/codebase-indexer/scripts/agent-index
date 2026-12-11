@@ -1,0 +1,14 @@
+#!/bin/sh
+set -eu
+script=$(realpath "$0")
+cache="${AGENT_INDEX_CACHE_ROOT:-$HOME/.cache/agent-config}"
+if [ -n "${AGENT_INDEX_PYTHON:-}" ]; then
+  python="$AGENT_INDEX_PYTHON"
+elif [ -x "$cache/venv/bin/python" ]; then
+  python="$cache/venv/bin/python"
+elif [ -x "$HOME/.cache/agent-config/venv/bin/python" ]; then
+  python="$HOME/.cache/agent-config/venv/bin/python"
+else
+  python=python3
+fi
+exec "$python" -B "$(dirname "$script")/agent_index.py" "$@"

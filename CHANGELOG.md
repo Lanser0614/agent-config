@@ -1,0 +1,25 @@
+# Changelog
+
+## Unreleased
+
+- Added project-change-intelligence, browser-testing and codebase-indexer. Documented the upstream revision and MIT license.
+- Expanded review, test, implementation, discovery and verification guidance while keeping skill routing task-driven.
+- Added a managed indexer CLI, private incremental cache, YAML validation and optional parser/browser diagnostics.
+- Expanded isolated installer and index fixtures, including link ownership, concurrent updates and corrupt snapshot recovery.
+
+## 2026-12-09 — 0.2.0
+
+- Codex: `~/.codex/RTK.md` is embedded into the managed block together with global AGENTS.md (Codex does not resolve `@imports`); refreshed by install/update; doctor fails when the copy is stale. The `rtk-owned` marker is not copied.
+- Renamed skill `code-review` → `engineering-review` (no longer shadows Claude Code's built-in `/code-review`); doctor fails on collisions with Claude Code built-ins and Codex system skills.
+- Global AGENTS.md: project instructions always win; project test/branch authorization rules are honored; never edit project instruction/test/CI/git config without an explicit request; no project context in global config.
+- `project-discovery`: read-only, covers instructions and restrictions, modules, business constraints, commands, test-environment safety, conventions.
+- `testing`: project test policy first, isolation check (no shared/production infra), never change project test configuration.
+- Local git repository initialized (no commits, no remote); `.gitignore` covers session history and local agent state.
+
+## 2026-12-09 — 0.1.0
+
+- Global `AGENTS.md`: communication, autonomy, token economy, implementation, git, testing, safety, completion, short commands, skill routing.
+- Six skills: implementation, testing, debugging, code-review, project-discovery, verification.
+- Templates: project `AGENTS.md`, `CLAUDE.md` (`@AGENTS.md`), `SKILL.md`.
+- Scripts: install, doctor (`--repo-only`, `--runtime`), update, uninstall, init-project, smoke-test; manifest-based ownership, backups, dry-run.
+- Integration: Claude Code (`@import` block + skill symlinks), Codex (copy block + `~/.agents/skills` symlinks), OpenCode (when installed).

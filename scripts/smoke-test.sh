@@ -1,0 +1,156 @@
+#!/usr/bin/env bash
+# End-to-end test of install/doctor/update/init-project/uninstall in an isolated fake HOME.
+# Never touches the real ~/.claude, ~/.codex, ~/.agents or ~/.config.
+set -euo pipefail
+SCRIPTS="$(cd "$(dirname "$0")" && pwd -P)"
+REPO="$(cd "$SCRIPTS/.." && pwd -P)"
+
+T="$(mktemp -d "${TMPDIR:-/tmp}/agent-config-smoke.XXXXXX")"
+trap 'rm -rf "$T"' EXIT
+H="$T/home with space"
+export AGENT_HOME="$H" AGENT_CONFIG_AGENTS="claude codex opencode" NO_COLOR=1
+unset CODEX_HOME AGENT_CONFIG_STATE_DIR || true
+PASS=0; FAILS=0
+check() { if eval "$2"; then PASS=$((PASS + 1)); echo "PASS  $1"; else FAILS=$((FAILS + 1)); echo "FAIL  $1"; fi; }
+q() { "$@" >"$T/last.log" 2>&1; }
+skills="$(cd "$REPO/skills" && ls -d -- */ | tr -d /)"
+
+# --- pre-existing user configuration ---
+mkdir -p "$H/.claude/skills/foreign" "$H/.codex" "$H/.agents/skills" "$H/.config/opencode" "$H/.claude/skills"
+printf '@RTK.md\n' > "$H/.claude/CLAUDE.md"
+printf '# my codex rules\nkeep me\n' > "$H/.codex/AGENTS.md"
+printf 'user opencode rules\n' > "$H/.config/opencode/AGENTS.md"
+printf -- '---\nname: foreign\ndescription: x\n---\n' > "$H/.claude/skills/foreign/SKILL.md"
+mkdir -p "$T/elsewhere/testing"; ln -s "$T/elsewhere/testing" "$H/.agents/skills/testing"   # conflicting foreign link
+chmod 600 "$H/.codex/AGENTS.md"
+printf '<!-- rtk-owned: written by rtk -->\n\n# Command output\nRTK RULE ONE\n' > "$H/.codex/RTK.md"
+printf '@%s\n' "$H/.codex/RTK.md" >> "$H/.codex/AGENTS.md"
+snap() { (cd "$H" && find . -print0 | sort -z | xargs -0 ls -ld 2>/dev/null | awk '{print $1, $NF}'; \
+          cat .claude/CLAUDE.md .codex/AGENTS.md .config/opencode/AGENTS.md) | shasum | cut -c1-12; }
+orig_claude="$(cat "$H/.claude/CLAUDE.md")"; orig_codex="$(cat "$H/.codex/AGENTS.md")"; orig_oc="$(cat "$H/.config/opencode/AGENTS.md")"
+
+echo "== repo validation"
+check "doctor --repo-only passes" 'q "$SCRIPTS/doctor.sh" --repo-only'
+for required in browser-testing codebase-indexer project-change-intelligence; do
+  check "ships $required" '[ -f "$REPO/skills/$required/SKILL.md" ]'
+done
+mkdir -p "$T/invalid-yaml"
+printf -- '---\nname: invalid-yaml\ndescription: [unclosed\n---\n' > "$T/invalid-yaml/SKILL.md"
+check "malformed skill YAML rejected" '! q ruby "$SCRIPTS/validate-skill.rb" "$T/invalid-yaml"'
+
+
+echo "== dry-run install"
+before="$(snap)"
+check "install --dry-run exits 0" 'q "$SCRIPTS/install.sh" --dry-run'
+check "dry-run changed nothing" '[ "$(snap)" = "$before" ]'
+check "dry-run wrote no manifest" '[ ! -e "$H/.local/state/agent-config/manifest.tsv" ]'
+
+echo "== install"
+check "install exits 0" 'q "$SCRIPTS/install.sh"'
+for s in $skills; do
+  check "claude link $s" '[ "$(readlink "$H/.claude/skills/$s")" = "$REPO/skills/$s" ]'
+  [ "$s" = testing ] && continue
+  check "shared link $s" '[ "$(readlink "$H/.agents/skills/$s")" = "$REPO/skills/$s" ]'
+done
+check "managed CLI linked" '[ "$(readlink "$H/.local/bin/agent-index")" = "$REPO/skills/codebase-indexer/scripts/agent-index" ]'
+check "CLI manifest entry" 'grep -qF "$H/.local/bin/agent-index" "$H/.local/state/agent-config/manifest.tsv"'
+check "foreign conflicting link untouched" '[ "$(readlink "$H/.agents/skills/testing")" = "$T/elsewhere/testing" ]'
+check "conflict reported" 'grep -q "foreign symlink" "$T/last.log"'
+check "foreign skill untouched" '[ -f "$H/.claude/skills/foreign/SKILL.md" ]'
+check "claude original line kept" 'head -n1 "$H/.claude/CLAUDE.md" | grep -qx "@RTK.md"'
+check "claude import added" 'grep -q "^@.*agent-config/AGENTS.md$" "$H/.claude/CLAUDE.md"'
+check "codex original kept" 'head -n2 "$H/.codex/AGENTS.md" | tail -n1 | grep -qx "keep me"'
+check "codex copy present" 'grep -q "^# Global Agent Instructions" "$H/.codex/AGENTS.md"'
+check "RTK.md embedded in codex block" 'grep -qx "RTK RULE ONE" "$H/.codex/AGENTS.md"'
+check "rtk-owned marker not copied" '[ "$(grep -c "rtk-owned" "$H/.codex/AGENTS.md")" = 0 ]'
+check "user @RTK line preserved" 'grep -qx "@$H/.codex/RTK.md" "$H/.codex/AGENTS.md"'
+check "codex permissions preserved (600)" '[ "$(stat -f %Lp "$H/.codex/AGENTS.md")" = 600 ]'
+check "opencode existing file got block" 'grep -q "^# Global Agent Instructions" "$H/.config/opencode/AGENTS.md" && head -n1 "$H/.config/opencode/AGENTS.md" | grep -qx "user opencode rules"'
+check "backups created" '[ -n "$(find "$H/.local/state/agent-config/backups" -type f | head -n1)" ]'
+
+echo "== doctor"
+q "$SCRIPTS/doctor.sh" || true
+check "doctor: no failures except the planted testing conflict" '! grep "^\[FAIL\]" "$T/last.log" | grep -vq "testing"'
+check "doctor flags foreign testing link" 'grep -q "testing" "$T/last.log"'
+
+echo "== idempotency"
+s1="$(snap)"; m1="$(shasum < "$H/.local/state/agent-config/manifest.tsv")"
+check "second install exits 0" 'q "$SCRIPTS/install.sh"'
+check "second install changed nothing" '[ "$(snap)" = "$s1" ]'
+check "manifest stable" '[ "$(shasum < "$H/.local/state/agent-config/manifest.tsv")" = "$m1" ]'
+check "single managed block in codex" '[ "$(grep -c "agent-config:begin" "$H/.codex/AGENTS.md")" = 1 ]'
+check "RTK content not duplicated" '[ "$(grep -c "RTK RULE ONE" "$H/.codex/AGENTS.md")" = 1 ]'
+
+echo "== RTK freshness"
+printf 'RTK RULE TWO\n' >> "$H/.codex/RTK.md"
+q "$SCRIPTS/doctor.sh" || true
+check "doctor detects stale RTK copy" 'grep -q "managed block .* is stale" "$T/last.log"'
+check "update exits 0 with the planted foreign link" 'q "$SCRIPTS/update.sh"'
+check "update refreshes RTK copy" 'grep -qx "RTK RULE TWO" "$H/.codex/AGENTS.md" && [ "$(grep -c "RTK RULE ONE" "$H/.codex/AGENTS.md")" = 1 ]'
+
+echo "== name conflicts"
+mkdir -p "$H/.codex/skills/.system/verification"
+q "$SCRIPTS/doctor.sh" || true
+check "doctor detects Codex system-skill name conflict" 'grep -q "name conflict: skill .verification." "$T/last.log"'
+rmdir "$H/.codex/skills/.system/verification"
+check "no Claude built-in name collisions" '! q "$SCRIPTS/doctor.sh" --repo-only || true; q "$SCRIPTS/doctor.sh"; ! grep -q "collides with a Claude Code built-in" "$T/last.log"'
+check "code-review skill no longer shipped" '[ ! -e "$REPO/skills/code-review" ]'
+
+echo "== update (stale link reconciliation)"
+ln -s "$REPO/skills/renamed-away" "$H/.claude/skills/renamed-away"
+printf 'link\t%s\t%s\n' "$H/.claude/skills/renamed-away" "$REPO/skills/renamed-away" >> "$H/.local/state/agent-config/manifest.tsv"
+q "$SCRIPTS/update.sh" || true
+check "stale managed link removed" '[ ! -L "$H/.claude/skills/renamed-away" ]'
+
+echo "== init-project"
+P="$T/proj new"; mkdir -p "$P"
+printf '{"require":{"php":"^8.4","laravel/framework":"^13.0"},"scripts":{"pint":"pint","phpstan":"phpstan"}}\n' > "$P/composer.json"
+touch "$P/artisan"
+check "init --dry-run creates nothing" 'q "$SCRIPTS/init-project.sh" --dry-run "$P" && [ ! -e "$P/AGENTS.md" ] && [ ! -e "$P/CLAUDE.md" ]'
+check "init creates files" 'q "$SCRIPTS/init-project.sh" "$P" && [ -f "$P/AGENTS.md" ] && [ -f "$P/CLAUDE.md" ]'
+check "AGENTS.md has detected stack" 'grep -q "Laravel ^13.0" "$P/AGENTS.md" && grep -q "php artisan test" "$P/AGENTS.md" && grep -q "composer phpstan" "$P/AGENTS.md"'
+check "CLAUDE.md imports AGENTS.md" 'head -n1 "$P/CLAUDE.md" | grep -qx "@AGENTS.md"'
+check "no git repo created" '[ ! -e "$P/.git" ]'
+E="$T/proj existing"; mkdir -p "$E"; printf 'MY RULES\n' > "$E/AGENTS.md"; printf 'MY CLAUDE\n' > "$E/CLAUDE.md"
+check "existing files not overwritten" 'q "$SCRIPTS/init-project.sh" "$E" && [ "$(cat "$E/AGENTS.md")" = "MY RULES" ] && [ "$(cat "$E/CLAUDE.md")" = "MY CLAUDE" ]'
+F="$T/proj claude-only"; mkdir -p "$F"; printf 'ONLY CLAUDE\n' > "$F/CLAUDE.md"
+check "CLAUDE.md-only project gets no template AGENTS.md" 'q "$SCRIPTS/init-project.sh" "$F" && [ ! -e "$F/AGENTS.md" ]'
+check "init refuses non-directory" '! q "$SCRIPTS/init-project.sh" "$T/missing"'
+
+echo "== uninstall"
+mkdir -p "$H/.cache/agent-config/projects"
+touch "$H/.cache/agent-config/projects/fixture-sentinel"
+pre="$(snap)"
+check "uninstall --dry-run exits 0" 'q "$SCRIPTS/uninstall.sh" --dry-run'
+check "uninstall dry-run changed nothing" '[ "$(snap)" = "$pre" ]'
+ln -sfn "$T/elsewhere" "$H/.claude/skills/debugging"   # user re-pointed one managed link
+check "uninstall exits 0" 'q "$SCRIPTS/uninstall.sh"'
+for s in $skills; do
+  [ "$s" = debugging ] && continue
+  check "claude link removed $s" '[ ! -e "$H/.claude/skills/$s" ] && [ ! -L "$H/.claude/skills/$s" ]'
+done
+check "re-pointed link preserved" '[ "$(readlink "$H/.claude/skills/debugging")" = "$T/elsewhere" ]'
+check "foreign testing link preserved" '[ "$(readlink "$H/.agents/skills/testing")" = "$T/elsewhere/testing" ]'
+check "foreign skill preserved" '[ -f "$H/.claude/skills/foreign/SKILL.md" ]'
+check "claude CLAUDE.md restored byte-identical" '[ "$(cat "$H/.claude/CLAUDE.md")" = "$orig_claude" ]'
+check "codex AGENTS.md restored byte-identical" '[ "$(cat "$H/.codex/AGENTS.md")" = "$orig_codex" ]'
+check "opencode AGENTS.md restored" '[ "$(cat "$H/.config/opencode/AGENTS.md")" = "$orig_oc" ]'
+check "repo untouched" '[ -f "$REPO/AGENTS.md" ] && [ -f "$REPO/skills/testing/SKILL.md" ]'
+check "managed CLI removed" '[ ! -L "$H/.local/bin/agent-index" ]'
+check "index cache survives uninstall" '[ -f "$H/.cache/agent-config/projects/fixture-sentinel" ]'
+check "manifest cleared" '[ ! -e "$H/.local/state/agent-config/manifest.tsv" ]'
+
+echo "== fresh home (no prior config)"
+H2="$T/fresh"; mkdir -p "$H2"
+check "install into empty home" 'AGENT_HOME="$H2" q "$SCRIPTS/install.sh"'
+check "opencode global is a symlink" '[ "$(readlink "$H2/.config/opencode/AGENTS.md")" = "$REPO/AGENTS.md" ]'
+check "created CLAUDE.md removed on uninstall" 'AGENT_HOME="$H2" q "$SCRIPTS/uninstall.sh" && [ ! -e "$H2/.claude/CLAUDE.md" ] && [ ! -e "$H2/.codex/AGENTS.md" ] && [ ! -L "$H2/.config/opencode/AGENTS.md" ]'
+
+blocked="$T/blocked-state"
+touch "$blocked"
+check "installer reports unavailable state directory" '! AGENT_HOME="$H2" AGENT_CONFIG_STATE_DIR="$blocked" q "$SCRIPTS/install.sh"'
+check "state failure did not recreate links" '[ ! -L "$H2/.local/bin/agent-index" ]'
+
+echo
+echo "smoke test: $PASS passed, $FAILS failed"
+[ "$FAILS" = 0 ]

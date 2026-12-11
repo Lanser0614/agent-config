@@ -1,0 +1,24 @@
+# Never commit secrets, sessions or machine state
+.env
+.env.*
+*.pem
+*.key
+*.p12
+secrets/
+*.log
+.DS_Store
+*.tmp
+*.bak
+# Installer state lives outside the repo (~/.local/state/agent-config); keep strays out
+manifest.tsv
+backups/
+# AI session history / local agent state
+*.jsonl
+sessions/
+history/
+.claude/settings.local.json
+CLAUDE.local.md
+AGENTS.override.md
+# Editors
+.idea/
+.vscode/
