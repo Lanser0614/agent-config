@@ -26,9 +26,10 @@ init-project: ## Create missing AGENTS.md/CLAUDE.md: make init-project PROJECT=/
 	@test -n "$(PROJECT)" || { echo "usage: make init-project PROJECT=/path/to/project"; exit 2; }
 	@$(SCRIPTS)/init-project.sh $(if $(DRY_RUN),--dry-run) "$(PROJECT)"
 
-test: ## Run isolated harness smoke tests and indexer fixtures
+test: ## Run isolated harness, indexer and non-paid eval tests
 	@$(SCRIPTS)/smoke-test.sh
 	@python3 -B -m unittest discover -s skills/codebase-indexer/tests -v
+	@python3 -B -m unittest discover -s evals/tests -v
 
 test-full: ## Run indexer fixtures and require every supported parser
 	@AGENT_INDEX_REQUIRE_PARSERS=1 python3 -B -m unittest discover -s skills/codebase-indexer/tests -v

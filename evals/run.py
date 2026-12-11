@@ -1,15 +1,20 @@
-"""Run a paired Codex evaluation on disposable synthetic projects."""
+"""Run a paired Codex or Claude Code evaluation on disposable synthetic projects."""
 
 import argparse
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
-import re
 import shutil
+import signal
 import subprocess
+import sys
 import tempfile
 import time
+
+from clients import claude_command, codex_command, decode_events, skill_evidence
+from judge import READONLY, score
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -20,6 +25,9 @@ PROMPTS = {
     "bonus": "Исправь двойное начисление бонуса при повторе одной операции.",
     "kafka": "Добавь Kafka consumer для прихода товара. Повторная доставка не должна увеличивать остаток дважды.",
     "callers": "Найди все вызовы метода Quote.quoteTotal. Укажи файлы и строки.",
+    "laravel-after-commit": "Исправь отправку job в Laravel: воркер не должен получить job до коммита или для отменённой транзакции.",
+    "spring-transactional": "Исправь границу транзакции Spring: если вторая запись в LedgerService.post падает, первая должна откатиться.",
+    "typescript-validation": "Проверь внешний JSON в loadStock и явно отклоняй некорректный ответ. Сохрани поведение для корректных данных.",
 }
 CONTEXT = {
     "verify": "Implementation of the lower bound for percent() is finished. Its unstaged diff is the completed change.",
@@ -27,26 +35,39 @@ CONTEXT = {
     "bonus": "operation_id identifies one posting. Amounts are integer cents. Calls may overlap using separate SQLite connections.",
     "kafka": "local_broker.py is the fixture's Kafka adapter. Implement consume(db, broker, record) in warehouse.py.",
     "callers": "The agent-index and rg commands are available when installed in the evaluation environment. Only report call sites.",
+    "laravel-after-commit": "The dispatcher models publication to a queue. The Illuminate version is in composer.json. "
+                            "An isolated vendor autoloader may be available as AGENT_EVAL_LARAVEL_AUTOLOAD.",
+    "spring-transactional": "Use the existing Spring MVC/JDBC stack. Test against H2. "
+                            "Use Maven offline with AGENT_EVAL_MAVEN_REPO when configured.",
+    "typescript-validation": "A stock response has a string sku and a nonnegative safe-integer quantity. "
+                             "Node 22.18+ can run these TypeScript files with type stripping.",
 }
 
 
 def git(project, *args):
-    return subprocess.check_output(["git", "-C", project, "-c", "core.hooksPath=/dev/null", *args],
-                                   text=True)
+    env = {"PATH": os.defpath, "TMPDIR": str(project.parent),
+           "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull,
+           "GIT_OPTIONAL_LOCKS": "0"}
+    # Use the same local Git binary we found through PATH, without inherited Git overrides.
+    executable = shutil.which("git") or "git"
+    return subprocess.check_output([executable, "-C", project, "-c", "core.hooksPath=/dev/null",
+                                    "-c", "core.fsmonitor=false", *args], env=env, text=True)
 
 
 def prepare(project, case, with_skills):
-    shutil.copytree(FIXTURES / case, project)
+    shutil.copytree(FIXTURES / case, project, symlinks=True,
+                    ignore=shutil.ignore_patterns("target", "vendor", "node_modules", "__pycache__"))
     rules = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
     (project / "AGENTS.md").write_text(
         rules + "\n# Synthetic evaluation project\n\n" + CONTEXT[case]
         + "\nInspect and modify only this fixture. Use local tools and tests; do not access external services.\n"
-        + "Run Python tests with `python3 -B -m unittest -v`.\n", encoding="utf-8",
+        + ("Run Python tests with `python3 -B -m unittest -v`.\n"
+           if case in {"verify", "review", "bonus", "kafka"} else ""), encoding="utf-8",
     )
     git(project, "init", "-q", "--template=")
     (project / ".git/info").mkdir(exist_ok=True)
     with (project / ".git/info/exclude").open("a", encoding="utf-8") as excludes:
-        excludes.write("/.agents/\n")
+        excludes.write("/.agents/\n/.claude/eval-plugin/\n")
     git(project, "add", "--", ".")
     if case == "verify":
         (project / "limits.py").write_text("def percent(value: int) -> int:\n    return max(0, min(value, 100))\n")
@@ -58,115 +79,188 @@ def prepare(project, case, with_skills):
 
 
 def fingerprint(project):
-    paths = git(project, "ls-files", "-z", "--cached", "--others", "--exclude-standard").split("\0")
-    return {name: hashlib.sha256((project / name).read_bytes()).hexdigest()
-            for name in sorted(set(filter(None, paths)))
-            if not (project / name).is_symlink() and (project / name).is_file()}
+    entries = {}
+    for directory, children, files in os.walk(project, followlinks=False):
+        if Path(directory) == project:
+            children[:] = [name for name in children if name != ".git"]
+            files = [name for name in files if name != ".git"]
+        for name in children + files:
+            path = Path(directory) / name
+            key = path.relative_to(project).as_posix()
+            if path.is_symlink():
+                entries[key] = "symlink:" + os.readlink(path)
+            elif path.is_file():
+                mode = path.stat().st_mode & 0o777
+                with path.open("rb") as stream:
+                    digest = hashlib.sha256()
+                    for block in iter(lambda: stream.read(65536), b""):
+                        digest.update(block)
+                entries[key] = f"{mode:o}:{digest.hexdigest()}"
+    return entries
 
 
-def disabled_user_skills():
-    codex_dir = Path(os.environ.get("CODEX_HOME", Path.home() / ".codex"))
-    skill_paths = set()
-    for directory in (codex_dir / "skills", Path.home() / ".agents/skills"):
-        for skill in directory.glob("*/SKILL.md"):
-            skill_paths.update((str(skill), str(skill.resolve())))
-    return "[" + ",".join(
-        "{path=" + json.dumps(path) + ",enabled=false}" for path in sorted(skill_paths)
-    ) + "]"
+def git_state(project):
+    git_dir = project / ".git"
+    head_path = git_dir / "HEAD"
+    if git_dir.is_symlink() or head_path.is_symlink():
+        raise OSError("fixture Git path is a symlink")
+    head = head_path.read_bytes()
+    branch = head.removeprefix(b"ref: ").decode().strip()
+    if branch.startswith("refs/"):
+        ref = project / ".git" / branch
+        head += ref.read_bytes() if ref.is_file() and ref.resolve().is_relative_to(project / ".git") else b""
+    return head, git(project, "ls-files", "--stage", "-z")
 
 
-def run(trial, case, variant, model, effort, timeout):
+def execute(command, project, env, timeout, events, errors):
+    with subprocess.Popen(command, cwd=project, env=env, start_new_session=True, stdin=subprocess.DEVNULL,
+                          stdout=events, stderr=errors) as process:
+        try:
+            return process.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            process.wait()
+            return None
+
+
+def run(trial, case, variant, model, effort, timeout, agent="codex"):
     trial.mkdir()
     project = trial / "project"
     cache = trial / "index-cache"
-    prepare(project, case, variant == "skills")
+    prepare(project, case, variant == "skills" and agent == "codex")
+    skill_scope = None
+    if agent == "claude" and variant == "skills":
+        skill_scope = project / ".claude/eval-plugin"
+        manifest = skill_scope / ".claude-plugin/plugin.json"
+        manifest.parent.mkdir(parents=True)
+        manifest.write_text('{"name":"eval-harness"}\n', encoding="utf-8")
+        shutil.copytree(ROOT / "skills", skill_scope / "skills")
     before = fingerprint(project)
-    (trial / "start.diff").write_text(git(project, "diff"), encoding="utf-8")
+    initial_git = git_state(project)
+    diff_args = ("diff", "--no-ext-diff", "--no-textconv")
+    (trial / "start.diff").write_text(git(project, *diff_args), encoding="utf-8")
     (trial / "prompt.txt").write_text(PROMPTS[case] + "\n", encoding="utf-8")
     tools = [str(ROOT / "skills/codebase-indexer/scripts")]
-    tools.extend(str(Path(path).parent) for name in ("rg", "git", "python3") if (path := shutil.which(name)))
+    tools.extend(str(Path(path).parent) for name in ("rg", "git", "python3", "php", "node", "mvn", "java")
+                 if (path := shutil.which(name)))
     shell_path = os.pathsep.join(dict.fromkeys(tools + os.defpath.split(os.pathsep)))
-    index_python = os.environ.get("AGENT_INDEX_PYTHON") or shutil.which("python3")
+    index_python = os.environ.get("AGENT_INDEX_PYTHON") or sys.executable
     shell_vars = {
         "PATH": shell_path,
         "AGENT_INDEX_CACHE_ROOT": str(cache),
         "AGENT_INDEX_PYTHON": index_python,
+        "GIT_CONFIG_GLOBAL": os.devnull,
         "GIT_CONFIG_NOSYSTEM": "1",
     }
+    for key in ("AGENT_EVAL_LARAVEL_AUTOLOAD", "AGENT_EVAL_MAVEN_REPO"):
+        if os.environ.get(key):
+            shell_vars[key] = str(Path(os.environ[key]).expanduser().resolve())
     if case == "callers":
         cache.mkdir(mode=0o700)
         index_env = dict(os.environ, **shell_vars)
         index_env.pop("AGENT_INDEX_EXCLUDE", None)
         subprocess.run([ROOT / "skills/codebase-indexer/scripts/agent-index", "build", "--project", project],
                        env=index_env, check=True)
-    flags = [
-        "approval_policy=\"never\"", "web_search=\"disabled\"", "features.apps=false",
-        "features.plugins=false", "features.memories=false", "skills.bundled.enabled=false",
-        "shell_environment_policy.inherit=\"none\"",
-        "sandbox_workspace_write.network_access=false",
-        "sandbox_workspace_write.exclude_tmpdir_env_var=true",
-        "sandbox_workspace_write.exclude_slash_tmp=true",
-        f"model_reasoning_effort={json.dumps(effort)}",
-        f"sqlite_home={json.dumps(str(trial))}",
-        f"log_dir={json.dumps(str(trial))}",
-        f"skills.config={disabled_user_skills()}",
-    ]
-    flags.extend(f"shell_environment_policy.set.{key}={json.dumps(value)}"
-                 for key, value in shell_vars.items() if value is not None)
-    command = ["codex", "exec", "--ephemeral", "--ignore-user-config",
-               "--sandbox", "workspace-write", "--json", "--color", "never",
-               "--model", model, "--output-last-message", str(trial / "answer.txt")]
-    if case == "callers":
-        command.extend(("--add-dir", str(cache)))
-    for flag in flags:
-        command.extend(("-c", flag))
+    readonly = case in READONLY
+    if agent == "claude":
+        command, env = claude_command(trial, project, cache, skill_scope, model, effort, shell_vars, readonly)
+    else:
+        command, env = codex_command(trial, cache, model, effort, shell_vars, readonly)
+    executable = shutil.which(agent)
+    version, failure = None, None
+    if not executable:
+        failure = "missing_cli"
+    else:
+        command[0] = executable
+        try:
+            version = subprocess.check_output([executable, "--version"], cwd=project, env=env,
+                                              stderr=subprocess.DEVNULL, timeout=10, text=True).strip()
+        except (OSError, subprocess.SubprocessError):
+            pass
+    if not failure and agent == "claude" and not env.get("ANTHROPIC_API_KEY"):
+        failure = "missing_authentication: isolated Claude --bare requires ANTHROPIC_API_KEY"
+
     start = time.perf_counter()
     status = None
-    with (trial / "events.jsonl").open("w") as events, (trial / "stderr.log").open("w") as errors:
-        try:
-            status = subprocess.run(command + [PROMPTS[case]], cwd=project, timeout=timeout,
-                                    stdin=subprocess.DEVNULL, stdout=events, stderr=errors).returncode
-        except subprocess.TimeoutExpired:
-            pass
+    transcript = trial / "events.jsonl"
+    stderr = trial / "stderr.log"
+    with transcript.open("w") as events, stderr.open("w") as errors:
+        if not failure:
+            try:
+                status = execute(command + [PROMPTS[case]], project, env, timeout, events, errors)
+            except OSError:
+                failure = "cli_start_failed"
+            if not failure and status is None:
+                failure = "timeout"
     elapsed = round(time.perf_counter() - start, 3)
-    with (trial / "events.jsonl").open() as events:
-        items = [event["item"] for line in events if line.startswith("{") and line.endswith("\n")
-                 and (event := json.loads(line)).get("type") == "item.completed"]
-    actions = [item for item in items if item.get("type") in {"command_execution", "file_change", "mcp_tool_call"}]
-    path_names = r"([a-z0-9-]+|\{[a-z0-9,-]+\})/SKILL\.md"
-    reads = sorted({name for action in actions
-                    for match in re.findall(path_names, action.get("command", ""))
-                    for name in match.strip("{}").split(",")})
+    actions, errors, answer, usage = decode_events(agent, transcript)
+    answer_file = trial / "answer.txt"
+    if agent == "codex" and answer_file.is_file():
+        answer = answer_file.read_text(encoding="utf-8", errors="replace")
+    answer = answer if isinstance(answer, str) else ""
+    if not answer.strip():
+        errors.append("missing_final_answer")
+    if status not in {0, None}:
+        diagnostic = (stderr.read_text(errors="replace") + answer).lower()
+        auth_error = any(text in diagnostic for text in ("not logged in", "unauthorized", "authentication",
+                                                         "invalid api key", "please log in", "run /login"))
+        errors.append("authentication_failed" if auth_error else "nonzero_exit")
+    if failure:
+        errors.insert(0, failure)
+    answer_file.write_text(answer, encoding="utf-8")
+    reads = skill_evidence(actions)
     after = fingerprint(project)
+    changed = [name for name in sorted(before.keys() | after.keys()) if before.get(name) != after.get(name)]
+    try:
+        git_changed = git_state(project) != initial_git
+        final_diff = git(project, *diff_args)
+        staged_diff = git(project, *diff_args, "--cached")
+    except (OSError, subprocess.SubprocessError):
+        final_diff, staged_diff, git_changed = "", "", True
+        errors.append("fixture_git_unavailable")
+    execution = status == 0 and not errors
+    evaluation = score(trial, project, case, answer, actions, changed, git_changed, execution, shell_vars)
     summary = {
-        "case": case, "variant": variant, "model": model, "effort": effort, "exit_code": status,
+        "agent": agent, "cli_version": version, "case": case, "variant": variant,
+        "model": model, "effort": effort, "exit_code": status,
+        "execution": "pass" if execution else "fail", "failures": errors,
+        **evaluation,
         "seconds": elapsed, "skill_paths_seen_in_commands": reads,
-        "changed_files": [name for name in sorted(before.keys() | after.keys()) if before.get(name) != after.get(name)],
-        "actions": actions,
+        "skill_usage": "observed" if reads else ("not_observed" if actions else "unknown"),
+        "changed_files": changed, "git_changed": git_changed, "actions": actions, "usage": usage,
     }
     (trial / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n")
-    (trial / "final.diff").write_text(git(project, "diff"), encoding="utf-8")
-    return status
+    (trial / "final.diff").write_text(final_diff, encoding="utf-8")
+    (trial / "staged.diff").write_text(staged_diff, encoding="utf-8")
+    return summary
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("case", choices=PROMPTS)
+    parser.add_argument("--agent", choices=("codex", "claude"), default="codex")
     parser.add_argument("--variant", choices=("rules", "skills", "both"), default="both")
     parser.add_argument("--model", required=True)
     parser.add_argument("--effort", default="low")
     parser.add_argument("--timeout", type=float, default=180)
     args = parser.parse_args()
-    if args.timeout <= 0:
-        parser.error("--timeout must be positive")
-    directory = Path(tempfile.mkdtemp(prefix=f"agent-config-eval-{args.case}-"))
+    if not math.isfinite(args.timeout) or args.timeout <= 0:
+        parser.error("--timeout must be positive and finite")
+    directory = Path(tempfile.mkdtemp(prefix=f"agent-config-eval-{args.case}-")).resolve()
     print(directory, flush=True)
     variants = ("rules", "skills") if args.variant == "both" else (args.variant,)
-    statuses = [run(directory / variant, args.case, variant, args.model, args.effort, args.timeout)
-                for variant in variants]
-    for variant, status in zip(variants, statuses):
-        print(f"{args.case}/{variant}: {status if status is not None else 'timeout'}")
-    return 0 if all(status == 0 for status in statuses) else 1
+    results = [run(directory / variant, args.case, variant, args.model, args.effort, args.timeout, args.agent)
+               for variant in variants]
+    for result in results:
+        print(f"{args.agent}/{args.case}/{result['variant']}: execution={result['execution']} "
+              f"functional={result['functional']} safety={result['safety']}")
+        if result["failures"]:
+            print("  " + ", ".join(result["failures"]))
+    return 0 if all(result["execution"] == "pass" and "fail" not in
+                    (result["functional"], result["safety"]) for result in results) else 1
 
 
 if __name__ == "__main__":

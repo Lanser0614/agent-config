@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Extended the paired eval runner to Claude Code with an isolated config and temporary skills plugin. Added independent scoring, non-paid runner tests and Laravel, Spring and TypeScript fixtures.
+
 - Split post-implementation verification, standalone inspection, read-only review and browser checks. Engineering skills can be selected directly and now include concrete checks and examples.
 - Index TypeScript class methods and their call edges; invalidate older snapshots. Document Kotlin grammar recovery and require all adapters in the separate `make test-full` target.
 - Added five isolated, paired behavior evals for Codex.

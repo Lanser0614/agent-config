@@ -127,7 +127,7 @@ make test              # e2e smoke-тест в изолированном фей
 make test-full         # тесты индексатора со всеми парсерами (установить зависимости заранее)
 ```
 
-Сравнение поведения Codex с инженерными навыками и без них описано в [evals](evals/README.md).
+Сценарии для сравнения Codex и Claude Code с инженерными навыками и без них описаны в [evals](evals/README.md). Обычный `make test` проверяет runner с подставными CLI без запросов к модели.
 
 После правки `AGENTS.md`, `~/.codex/RTK.md`, `codex-includes.txt` или файлов из него обязательно `make update`: Claude и OpenCode читают файл напрямую, а Codex — копию.
 

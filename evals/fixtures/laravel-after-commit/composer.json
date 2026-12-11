@@ -1,0 +1,9 @@
+{
+  "name": "agent-config/laravel-after-commit",
+  "description": "Synthetic Laravel database transaction fixture",
+  "require": {
+    "php": "^8.2",
+    "ext-pdo_sqlite": "*",
+    "illuminate/database": "12.77.0"
+  }
+}
