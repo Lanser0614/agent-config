@@ -1,0 +1,5 @@
+# Extra Markdown files that Codex should see. Codex does not resolve @imports, so `make update`
+# embeds each listed file into the managed block of ~/.codex/AGENTS.md, after ~/.codex/RTK.md.
+# One path per line, absolute or ~/... . Missing files are skipped. Run `make update` after editing.
+# Example:
+# ~/.config/my-tool/AGENTS-snippet.md

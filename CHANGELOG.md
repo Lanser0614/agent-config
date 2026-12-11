@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Codex: generic include list `codex-includes.txt` (or `AGENT_CONFIG_CODEX_INCLUDES`). Listed Markdown files are embedded into the managed block after RTK.md; duplicates and missing files are skipped; doctor fails on stale copies and relative paths and suggests the list for unresolved `@path` lines. Behavior without a list is unchanged.
+- Portability: smoke test reads file modes with GNU `stat -c` and falls back to BSD `stat -f`, so `make test` passes on Linux as well as macOS.
+
 - Added project-change-intelligence, browser-testing and codebase-indexer. Documented the upstream revision and MIT license.
 - Expanded review, test, implementation, discovery and verification guidance while keeping skill routing task-driven.
 - Added a managed indexer CLI, private incremental cache, YAML validation and optional parser/browser diagnostics.

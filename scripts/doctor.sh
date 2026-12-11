@@ -29,7 +29,7 @@ for f in AGENTS.md README.md CHANGELOG.md .gitignore Makefile \
          scripts/init-project.sh scripts/smoke-test.sh \
          templates/AGENTS.md templates/CLAUDE.md templates/SKILL.md \
          docs/architecture.md docs/configuration.md docs/skills.md docs/migration.md docs/troubleshooting.md \
-         docs/upstream-sources.md docs/licenses/larchanka-skills-MIT.txt scripts/validate-skill.rb; do
+         docs/upstream-sources.md docs/licenses/larchanka-skills-MIT.txt scripts/validate-skill.rb codex-includes.txt; do
   if [ -f "$REPO_DIR/$f" ]; then :; else fail "missing $f"; fi
 done
 if [ "$N_FAIL" = 0 ]; then ok "required files present"; fi
@@ -157,24 +157,29 @@ if agent_installed codex; then
     act="$(mktemp "${TMPDIR:-/tmp}/agent-config.XXXXXX")"
     codex_block_content > "$exp"
     block_body "$f" > "$act"
-    if cmp -s "$exp" "$act"; then ok "codex: managed block in $f is in sync with AGENTS.md$( [ -s "$RTK_MD" ] && echo ' and RTK.md')"
-    else fail "codex: managed block in $f is stale (AGENTS.md or RTK.md changed; run make update)"; fi
+    if cmp -s "$exp" "$act"; then ok "codex: managed block in $f is in sync with AGENTS.md and includes"
+    else fail "codex: managed block in $f is stale (AGENTS.md or an include changed; run make update)"; fi
     rm -f "$exp" "$act"
     if [ "$(grep -c "^$MARK_BEGIN_PREFIX" "$f")" != 1 ]; then fail "codex: more than one managed block in $f"; fi
   else
     fail "codex: managed block missing in $f"
   fi
-  if [ -s "$RTK_MD" ]; then
-    if block_body "$f" 2>/dev/null | grep -qF "source: $RTK_MD"; then ok "codex: RTK.md embedded ($RTK_MD)"
-    else fail "codex: RTK.md exists but is not embedded (run make update)"; fi
-  else
-    info "codex: no RTK.md at $RTK_MD"
-  fi
+  while IFS= read -r inc; do
+    case "$inc" in /*) ;; *) continue ;; esac
+    if [ -s "$inc" ]; then
+      if block_body "$f" 2>/dev/null | grep -qF "source: $inc"; then ok "codex: include embedded ($inc)"
+      else fail "codex: $inc exists but is not embedded (run make update)"; fi
+    else
+      info "codex: no file at $inc (include skipped)"
+    fi
+  done < <(codex_includes)
+  while IFS= read -r problem; do fail "codex include: $problem"; done < <(codex_include_problems)
   # '@path' lines outside the block are user content; Codex passes them as plain text.
   while IFS= read -r line; do
     p="${line#@}"
-    if [ "$p" = "$RTK_MD" ] && [ -s "$RTK_MD" ]; then info "codex: '$line' is literal text for Codex; its content is embedded by the managed block"
-    else warn "codex: '$line' is not resolved by Codex (no @import support)"; fi
+    case "$p" in "~/"*) p="$AGENT_HOME/${p#"~/"}" ;; esac
+    if [ -s "$p" ] && codex_includes | grep -qxF "$p"; then info "codex: '$line' is literal text for Codex; its content is embedded by the managed block"
+    else warn "codex: '$line' is not resolved by Codex (no @import support); add the path to $CODEX_INCLUDES_FILE to embed it"; fi
   done < <(strip_block "$f" | grep -E '^@' || true)
 fi
 if agent_installed opencode; then

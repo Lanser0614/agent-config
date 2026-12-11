@@ -13,6 +13,7 @@ unset CODEX_HOME AGENT_CONFIG_STATE_DIR || true
 PASS=0; FAILS=0
 check() { if eval "$2"; then PASS=$((PASS + 1)); echo "PASS  $1"; else FAILS=$((FAILS + 1)); echo "FAIL  $1"; fi; }
 q() { "$@" >"$T/last.log" 2>&1; }
+file_mode() { stat -c %a "$1" 2>/dev/null || stat -f %Lp "$1"; }   # GNU (Linux) first, BSD (macOS) fallback
 skills="$(cd "$REPO/skills" && ls -d -- */ | tr -d /)"
 
 # --- pre-existing user configuration ---
@@ -64,7 +65,7 @@ check "codex copy present" 'grep -q "^# Global Agent Instructions" "$H/.codex/AG
 check "RTK.md embedded in codex block" 'grep -qx "RTK RULE ONE" "$H/.codex/AGENTS.md"'
 check "rtk-owned marker not copied" '[ "$(grep -c "rtk-owned" "$H/.codex/AGENTS.md")" = 0 ]'
 check "user @RTK line preserved" 'grep -qx "@$H/.codex/RTK.md" "$H/.codex/AGENTS.md"'
-check "codex permissions preserved (600)" '[ "$(stat -f %Lp "$H/.codex/AGENTS.md")" = 600 ]'
+check "codex permissions preserved (600)" '[ "$(file_mode "$H/.codex/AGENTS.md")" = 600 ]'
 check "opencode existing file got block" 'grep -q "^# Global Agent Instructions" "$H/.config/opencode/AGENTS.md" && head -n1 "$H/.config/opencode/AGENTS.md" | grep -qx "user opencode rules"'
 check "backups created" '[ -n "$(find "$H/.local/state/agent-config/backups" -type f | head -n1)" ]'
 
@@ -87,6 +88,22 @@ q "$SCRIPTS/doctor.sh" || true
 check "doctor detects stale RTK copy" 'grep -q "managed block .* is stale" "$T/last.log"'
 check "update exits 0 with the planted foreign link" 'q "$SCRIPTS/update.sh"'
 check "update refreshes RTK copy" 'grep -qx "RTK RULE TWO" "$H/.codex/AGENTS.md" && [ "$(grep -c "RTK RULE ONE" "$H/.codex/AGENTS.md")" = 1 ]'
+
+echo "== codex includes"
+I="$T/includes.txt"
+printf 'EXTRA RULE ONE\n' > "$H/extra rules.md"
+printf '# comment\n\n  ~/extra rules.md  \n%s\n' "$H/.codex/RTK.md" > "$I"
+check "update with includes exits 0" 'AGENT_CONFIG_CODEX_INCLUDES="$I" q "$SCRIPTS/update.sh"'
+check "listed include embedded once" '[ "$(grep -c "^EXTRA RULE ONE$" "$H/.codex/AGENTS.md")" = 1 ]'
+check "RTK listed twice is embedded once" '[ "$(grep -c "RTK RULE ONE" "$H/.codex/AGENTS.md")" = 1 ]'
+check "RTK stays before extra include" '[ "$(grep -n "RTK RULE ONE" "$H/.codex/AGENTS.md" | cut -d: -f1)" -lt "$(grep -n "EXTRA RULE ONE" "$H/.codex/AGENTS.md" | cut -d: -f1)" ]'
+printf 'EXTRA RULE TWO\n' >> "$H/extra rules.md"
+AGENT_CONFIG_CODEX_INCLUDES="$I" q "$SCRIPTS/doctor.sh" || true
+check "doctor detects stale include" 'grep -q "managed block .* is stale" "$T/last.log"'
+printf 'relative/path.md\n' >> "$I"
+AGENT_CONFIG_CODEX_INCLUDES="$I" q "$SCRIPTS/doctor.sh" || true
+check "doctor rejects relative include path" 'grep -q "must be absolute" "$T/last.log"'
+check "update without includes drops extra content" 'q "$SCRIPTS/update.sh" && ! grep -q "EXTRA RULE" "$H/.codex/AGENTS.md"'
 
 echo "== name conflicts"
 mkdir -p "$H/.codex/skills/.system/verification"

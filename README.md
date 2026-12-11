@@ -22,7 +22,7 @@
 - «Кто вызывает этот метод?» использует `codebase-indexer` в больших репозиториях. Команда `agent-index update --project .` строит или обновляет приватный индекс, а `agent-index find --project . Имя` ищет символы.
 - «Проверь UI» загружает `browser-testing` для функциональной проверки в изолированной среде доступным браузерным инструментом.
 
-Установка harness использует Bash 3.2+, Ruby с Psych/YAML и стандартные утилиты macOS. Для индекса нужны Git и Python 3.9+. Пакеты Tree-sitter и браузерные инструменты подключаются отдельно по необходимости. [Использование и ограничения](docs/skills.md) · [Атрибуция upstream](docs/upstream-sources.md)
+Установка harness использует Bash 3.2+, Ruby с Psych/YAML и стандартные утилиты macOS. На Linux `make test` тоже проходит (проверено на Ubuntu 24.04, Bash 5.2); там нужен пакет `ruby`. Для индекса нужны Git и Python 3.9+. Пакеты Tree-sitter и браузерные инструменты подключаются отдельно по необходимости. [Использование и ограничения](docs/skills.md) · [Атрибуция upstream](docs/upstream-sources.md)
 
 ## Структура
 
@@ -53,7 +53,7 @@ make doctor RUNTIME=1  # диагностика + локальная прове�
 | Агент | Глобальные правила | Skills |
 |---|---|---|
 | Claude Code | managed-блок с `@~/Documents/agent-config/AGENTS.md` в `~/.claude/CLAUDE.md` | симлинки `~/.claude/skills/<skill>` |
-| Codex | managed-блок с **копией** `RTK.md` + `AGENTS.md` в `~/.codex/AGENTS.md` (Codex не поддерживает `@import`) | симлинки `~/.agents/skills/<skill>` |
+| Codex | managed-блок с **копией** `RTK.md` + файлов из `codex-includes.txt` + `AGENTS.md` в `~/.codex/AGENTS.md` (Codex не поддерживает `@import`) | симлинки `~/.agents/skills/<skill>` |
 | OpenCode | симлинк `~/.config/opencode/AGENTS.md` (или managed-блок, если файл уже есть) | читает `~/.agents/skills` и `~/.claude/skills` сам |
 
 Существующие файлы не заменяются: управляемый текст живёт между `<!-- agent-config:begin -->` и `<!-- agent-config:end -->`, перед изменением делается бэкап в `~/.local/state/agent-config/backups/`. Всё созданное записывается в `~/.local/state/agent-config/manifest.tsv`; `uninstall` удаляет только это.
@@ -123,7 +123,7 @@ make uninstall DRY_RUN=1 && make uninstall   # снять только упра�
 make test              # e2e smoke-тест в изолированном фейковом HOME
 ```
 
-После правки `AGENTS.md` или `~/.codex/RTK.md` обязательно `make update`: Claude и OpenCode читают файл напрямую, а Codex — копию.
+После правки `AGENTS.md`, `~/.codex/RTK.md`, `codex-includes.txt` или файлов из него обязательно `make update`: Claude и OpenCode читают файл напрямую, а Codex — копию.
 
 ## Перенос на другой компьютер
 

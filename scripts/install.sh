@@ -85,8 +85,12 @@ if [ "$has_codex" = 1 ]; then
   if [ -s "$CODEX_DIR/AGENTS.override.md" ]; then
     warn "codex: $CODEX_DIR/AGENTS.override.md exists and shadows AGENTS.md; global rules will not load until it is removed or merged"
   fi
-  # Codex does not resolve @imports: embed RTK.md + global rules in one managed block.
-  if [ -s "$RTK_MD" ]; then info "codex: embedding $RTK_MD"; else info "codex: no RTK.md at $RTK_MD (skipped)"; fi
+  # Codex does not resolve @imports: embed RTK.md, listed includes and global rules in one managed block.
+  while IFS= read -r inc; do
+    case "$inc" in /*) ;; *) continue ;; esac
+    if [ -s "$inc" ]; then info "codex: embedding $inc"; else info "codex: no file at $inc (skipped)"; fi
+  done < <(codex_includes)
+  while IFS= read -r problem; do warn "codex include: $problem"; done < <(codex_include_problems)
   codex_block_content > "$tmpdir/codex"
   ensure_block "$CODEX_DIR/AGENTS.md" "$tmpdir/codex" "codex" || true
 fi
