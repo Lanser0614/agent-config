@@ -46,7 +46,7 @@ if command -v shellcheck >/dev/null 2>&1; then
   if shellcheck -x "$REPO_DIR"/scripts/*.sh >/dev/null 2>&1; then ok "shellcheck clean"; else warn "shellcheck reported issues (run: shellcheck -x scripts/*.sh)"; fi
 fi
 
-for t in help install doctor update uninstall validate init-project test; do
+for t in help install doctor update uninstall validate init-project test test-full; do
   if ! grep -Eq "^$t:" "$REPO_DIR/Makefile"; then fail "Makefile target missing: $t"; fi
 done
 ok "Makefile targets present"
@@ -63,7 +63,7 @@ if msg="$(ruby "$REPO_DIR/scripts/validate-skill.rb" --sources "$REPO_DIR/docs/u
 else
   fail "$msg"
 fi
-if msg="$(ruby "$REPO_DIR/scripts/validate-skill.rb" --links "$REPO_DIR/README.md" "$REPO_DIR"/docs/*.md 2>&1)"; then
+if msg="$(ruby "$REPO_DIR/scripts/validate-skill.rb" --links "$REPO_DIR/README.md" "$REPO_DIR"/docs/*.md "$REPO_DIR"/evals/*.md 2>&1)"; then
   ok "documentation links valid"
 else
   fail "$msg"

@@ -1,7 +1,7 @@
 SHELL := /bin/bash
 SCRIPTS := ./scripts
 .DEFAULT_GOAL := help
-.PHONY: help install doctor update uninstall validate init-project test
+.PHONY: help install doctor update uninstall validate init-project test test-full
 
 help: ## Show available commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  make %-14s %s\n", $$1, $$2}'
@@ -29,3 +29,6 @@ init-project: ## Create missing AGENTS.md/CLAUDE.md: make init-project PROJECT=/
 test: ## Run isolated harness smoke tests and indexer fixtures
 	@$(SCRIPTS)/smoke-test.sh
 	@python3 -B -m unittest discover -s skills/codebase-indexer/tests -v
+
+test-full: ## Run indexer fixtures and require every supported parser
+	@AGENT_INDEX_REQUIRE_PARSERS=1 python3 -B -m unittest discover -s skills/codebase-indexer/tests -v

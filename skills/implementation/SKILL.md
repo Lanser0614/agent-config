@@ -1,6 +1,6 @@
 ---
 name: implementation
-description: Use when implementing features, modifying existing code, changing or fixing application behavior, or completing a development task end to end ("сделай", "добавь", "qil", "доведи до конца").
+description: Use when implementing specified new behavior or finishing an agreed change ("сделай", "sdelay", "qil", "добавь", "доведи до конца"). For a failure or regression, start with debugging.
 ---
 
 # Implementation
@@ -11,7 +11,7 @@ Deliver the smallest correct change that fits the existing codebase, then prove 
 
 1. Pin down the requested outcome and the observable behavior that must change.
 2. Read the relevant project instructions (`AGENTS.md`, `CLAUDE.md`, project skills, the docs/ADR/design they point to for this area).
-3. Locate the affected code with targeted search. For substantial changes, use project-discovery's context selection to confirm stack, architecture, domain and risk, then load the relevant specialist guidance.
+3. Locate the affected code with targeted search. Load specialist guidance directly when the affected stack or operation is clear. Use project-discovery if missing project context can change the design, risk assessment or verification.
 4. Note local conventions: layering, naming, DTO/validation style, error handling, test style.
 5. Check usages and dependents of anything you will change (callers, events, jobs, API consumers, migrations).
 6. Implement the smallest correct solution in the style of the surrounding code.

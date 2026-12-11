@@ -19,7 +19,7 @@ import tempfile
 
 from parsers import GRAMMARS, available_parsers
 
-SCHEMA = 1
+SCHEMA = 2
 MAX_BYTES = 2 * 1024 * 1024
 FILES = ("metadata.json", "ast_manifest.json", "dependency_graph.json", "symbol_graph.json", "signatures.md")
 BLOCKED = set("""
@@ -264,10 +264,18 @@ def main():
             sub.add_argument("--exclude", action="append", default=[], metavar="GLOB")
         if command in {"find", "callers", "callees"}:
             sub.add_argument("query")
-    commands.add_parser("doctor")
+    diagnostics = commands.add_parser("doctor")
+    diagnostics.add_argument("--require-parsers", action="store_true",
+                             help="fail if any optional grammar cannot be loaded")
     args = cli.parse_args()
     parsers, versions = available_parsers()
     if args.command == "doctor":
+        if args.require_parsers:
+            missing = sorted({f"tree-sitter-{language}" for ext, (language, _) in GRAMMARS.items()
+                              if ext not in parsers})
+            if missing:
+                raise ValueError("Parser dependencies missing or incompatible: tree-sitter and "
+                                 + ", ".join(missing) + ". See requirements.txt.")
         doctor(parsers, versions)
         return 0
 

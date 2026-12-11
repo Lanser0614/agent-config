@@ -1,11 +1,11 @@
 ---
 name: engineering-review
-description: Use when asked to review code, a diff, a branch, a merge/pull request or newly implemented changes for bugs, security, performance and maintainability ("проверь код", "сделай ревью", "review").
+description: Use when asked for read-only review of code, a diff, branch or PR for defects ("ревью", "проверь код", "проверь PR", "проверь код PR", "review"). Report findings with file and line.
 ---
 
 # Engineering review
 
-Find real defects with concrete impact. Do not modify code unless asked.
+Find real defects with concrete impact. A review request is read-only. Inspect source, diffs and existing evidence. Do not edit files, change branches or publish comments as part of a review.
 
 ## Scope
 
@@ -21,7 +21,7 @@ Default: the current uncommitted diff (`git diff`, `git diff --staged`), or the 
 
 For ordinary review, follow the diff and impacted paths. For a requested or risk-driven audit, trace cross-module and operational implications with additional evidence. File or diff size alone is insufficient for a finding.
 
-Use project-discovery's context selection for material changes. Assess task risk from the affected operation, then review the relevant domain and technology boundaries. A high-risk area can warrant deeper checks even in a one-line diff. In simplicity findings, name the maintenance cost and the existing convention or framework feature that can meet the requirement. Preserve abstractions used by existing callers.
+Load relevant specialist guidance directly when the changed operation is clear. Use project-discovery if missing architecture or business constraints affect the review. A high-risk operation can warrant deeper checks even in a one-line diff. In simplicity findings, name the maintenance cost and the existing convention or framework feature that can meet the requirement.
 
 ## Severity
 

@@ -1,6 +1,6 @@
 ---
 name: debugging
-description: Use when investigating an error, exception, stack trace, failing request, failing job, unexpected behavior or regression and finding its root cause ("исправь ошибку", "почему падает", "isprav", "tuzat").
+description: Use when investigating a symptom, error, failing test, request, job or regression and fixing its root cause ("исправь ошибку", "исправь тесты", "почему падает", "isprav", "tuzat").
 ---
 
 # Debugging
@@ -17,7 +17,7 @@ Find the real cause with evidence, fix it narrowly, prove it is fixed.
 6. Confirm the cause with evidence before changing code.
 7. Apply a focused fix at the root cause.
 8. Add a regression test when the failure can recur.
-9. Re-run the reproduction and relevant tests to confirm the original problem is gone.
+9. Re-run the reproduction and relevant tests when allowed and isolated. Use testing for suite selection or setup and verification for the final diff and check results.
 
 ## Rules
 

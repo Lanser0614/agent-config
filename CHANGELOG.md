@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Split post-implementation verification, standalone inspection, read-only review and browser checks. Engineering skills can be selected directly and now include concrete checks and examples.
+- Index TypeScript class methods and their call edges; invalidate older snapshots. Document Kotlin grammar recovery and require all adapters in the separate `make test-full` target.
+- Added five isolated, paired behavior evals for Codex.
+
 - Added seven focused skills for PHP/Laravel, JVM/Spring, TypeScript, data stores, messaging and integrations, backend domains, and service runtime.
 - Extended project discovery, implementation and review with task-level context, risk calibration and criteria for architectural safeguards. Added routing scenarios, local link and attribution validation, and isolation checks for the expanded catalog.
 - Documented pinned upstream adaptations and preserved license notices in `docs/licenses/`.

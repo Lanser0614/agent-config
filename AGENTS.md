@@ -79,8 +79,11 @@ Final report, short: what changed, key files, checks run with real results, rema
 | Command | Meaning |
 |---|---|
 | Сделай / sdelay / qil | Discover context, implement, test, verify |
-| Исправь / isprav / tuzat | Find root cause, fix, verify |
-| Проверь / prover / tekshir | Inspect and report problems; no unrelated changes |
+| Исправь / isprav / tuzat (with a failure, symptom or regression) | `debugging`, then fix and verify |
+| Проверь / prover / tekshir (after implementation) | `verification`: inspect the diff, run applicable safe checks, report results |
+| Проверь / prover / tekshir (standalone) | Inspect and report on the named object. Clarify if the object is unclear |
+| Ревью / проверь код / проверь PR | Read-only `engineering-review`: findings with files and lines |
+| Проверь UI | `browser-testing` |
 | Покрой тестами | Write and run relevant tests |
 | Запусти тесты | Discover and run the appropriate test commands |
 | Исправь тесты | Investigate failures; fix tests or code according to intended behavior |
@@ -99,18 +102,20 @@ Choose a skill by the actual intent and project constraints. Load only what help
 
 | Request | Preferred skill |
 |---|---|
-| Implement a feature | implementation |
-| Fix a bug | debugging |
-| Write or run tests | testing |
-| Review code or «проверь изменения» | engineering-review |
+| Implement specified new behavior | implementation |
+| Diagnose a symptom, failure or regression | debugging |
+| Select, write or safely run tests | testing |
+| Review code, a diff or PR for defects | engineering-review |
 | Understand a repository or «изучи архитектуру» | project-discovery |
 | Find classes, dependencies, usages or callers | codebase-indexer or targeted rg |
 | Explain a commit, PR or «что поменялось?» | project-change-intelligence |
 | Test browser behavior or «проверь UI» | browser-testing |
-| Verify implementation | verification |
+| Verify a completed change and report actual checks | verification |
 
 «Объясни PR» asks for change comprehension. «Покрой тестами» routes to testing. «Доведи до конца» means finish implementation and verify the outcome; load verification if it adds useful detail.
 
-For substantial engineering tasks, use project-discovery to confirm the affected module's stack, architecture and domain, then assess the operation's risk. Start with the task skill and load only the specialist guidance the evidence calls for. Reuse prior discovery within the session and inspect only what the change affects. Match safeguards and verification to the risk and project rules. Ordinary changes use existing conventions and framework capabilities.
+An explicit object or intent takes precedence over a bare short command. For example, «проверь код» asks for review even after implementation. Treat a clear request for new behavior as implementation. For final verification, reuse relevant results from the current diff and use testing when test selection or execution needs detail.
+
+Use specialist skills directly when the affected stack, operation or risk is clear. Use project-discovery when material context is missing. Reuse verified context in the session and match safeguards to the operation and project rules.
 
 The rules in this file apply even when no skill is loaded.

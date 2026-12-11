@@ -123,6 +123,9 @@ def parse_tree(parser, data, extension):
     while pending:
         node, scope = pending.pop()
         kind = DECLARATIONS.get(node.type)
+        if (node.type == "method_definition" and node.parent.type == "class_body"
+                and node.parent.parent.type == "class_declaration"):
+            kind = "method"
         name_node = node.child_by_field_name("name")
         if kind and name_node is None:
             name_node = next((child for child in node.named_children

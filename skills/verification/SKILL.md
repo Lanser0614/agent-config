@@ -1,6 +1,6 @@
 ---
 name: verification
-description: Use before declaring a development task complete, when asked to verify or validate changes, or to produce a final report of what was changed and checked ("проверь всё", "отчёт", "otchet", "готово?").
+description: Use when verifying a completed change before reporting it ("проверь", "prover", "tekshir" after implementation, "проверь всё", "отчёт", "otchet", "готово?"). Inspect the diff and use actual check results.
 ---
 
 # Verification
@@ -12,7 +12,7 @@ Confirm with evidence that the work is complete and nothing else changed.
 1. `git status` and `git diff` (plus `--staged`) for the touched files.
 2. Confirm every requested behavior is implemented; map each requirement to code.
 3. Look for accidental changes: debug output, unrelated formatting, stray files, removed code, secrets.
-4. Run targeted tests for the change.
+4. Reuse check results that still apply to the current diff. For missing coverage, use testing to select and run targeted tests once execution is permitted and isolated.
 5. Run broader tests when shared code, contracts or data models changed.
 6. Run the project's formatter/linter in check mode on touched files when available.
 7. Run static analysis (PHPStan/Larastan, ktlint/detekt, ESLint, `tsc --noEmit`, etc.) if configured.
@@ -21,7 +21,7 @@ Confirm with evidence that the work is complete and nothing else changed.
 10. Check the project's documentation requirements (docs, ADR, CHANGELOG) are met.
 11. Report.
 
-For web UI changes, use browser-testing when a browser scenario provides useful evidence and the environment is safe and authorized. Keep backend verification focused unless the change has browser-visible effects.
+For web UI changes, use browser-testing when a browser scenario provides useful evidence and the environment is safe and authorized. Treat explicit requests for code review or a PR as engineering-review.
 
 ## Rules
 

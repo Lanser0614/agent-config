@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -157,28 +158,82 @@ class CourierSalaryUseCase:
         self.assertNotEqual(self.cli("build", check=False).returncode, 0)
 
     def test_tree_sitter_adapters(self):
-        installed = self.get("doctor")["available_extensions"]
+        strict = ["--require-parsers"] if os.environ.get("AGENT_INDEX_REQUIRE_PARSERS") == "1" else []
+        check = self.cli("doctor", *strict, check=False)
+        self.assertEqual(check.returncode, 0, check.stderr)
+        installed = json.loads(check.stdout)["available_extensions"]
         cases = {
-            ".php": "<?php namespace Demo; class Service { public function run(int $n): int { return $n; } }",
-            ".java": "package demo; class Service { int run(int n) { return n; } }",
-            ".kt": "package demo\nclass Service { fun run(n: Int): Int { return n } }",
-            ".ts": "class Service { run(n: number): number { return n; } }",
+            ".pyi": ("class Service:\n    def run(self, n: int) -> int: ...\n", "Service"),
+            ".php": ("<?php namespace Demo; class Service { public function run(int $n): int { return $n; } }",
+                     "Demo.Service"),
+            ".java": ("package demo; class Service { int run(int n) { return n; } }", "demo.Service"),
+            ".kt": ("""package demo
+class Service {
+    fun run(n: Int): Int { return calculate(n) }
+    private fun calculate(n: Int): Int = n
+}
+""", "demo.Service"),
+            ".kts": ("class Service { fun run(n: Int): Int = n; }\n", "Service"),
+            ".ts": ("""class Service {
+  run(n: number): number { return this.calculate(n); }
+  private calculate(n: number): number { return n; }
+}
+const anonymous = class { unscopedMethod() {} };
+""", "Service"),
+            ".tsx": ("""class Service {
+  run(n: number): number { return this.calculate(n); }
+  private calculate(n: number): number { return n; }
+  render() { return <span />; }
+}
+""", "Service"),
         }
-        for extension, body in cases.items():
+        for extension, (body, qualified) in cases.items():
             with self.subTest(extension=extension):
                 if extension not in installed:
                     self.skipTest(f"optional parser for {extension} unavailable")
+                project = self.repository(f"adapter-{extension[1:]}")
                 filename = "Service" + extension
-                self.source(filename, body)
-                self.assertEqual(self.get("update")["errors"], 0)
-                where = {symbol["name"]: symbol for symbol in self.get("find", "Service")
-                         if symbol["file"] == filename}
-                self.assertEqual(where["Service"]["kind"], "class")
-                self.assertEqual(where["run"]["kind"], "method")
-                parameters, = where["run"]["parameters"]
-                self.assertIn(parameters["name"], {"n", "$n"})
-                self.assertTrue(parameters["type"])
-                self.assertTrue(where["run"]["returns"])
+                (project / filename).write_text(body)
+                self.assertEqual(self.get("update", project=project),
+                                 dict(files=1, parsed=1, reused=0, errors=0))
+                symbols = {symbol["name"]: symbol for symbol in self.get("find", qualified, project=project)}
+                self.assertEqual(symbols["Service"]["kind"], "class")
+                method = symbols["run"]
+                self.assertEqual((method["qualified"], method["kind"]), (f"{qualified}.run", "method"))
+                parameter = next(p for p in method["parameters"] if p["name"] != "self")
+                self.assertIn(parameter["name"], {"n", "$n"})
+                self.assertTrue(parameter["type"])
+                self.assertTrue(method["returns"])
+                if extension in {".kt", ".ts", ".tsx"}:
+                    caller, = self.get("callers", f"{qualified}.calculate", project=project)
+                    self.assertEqual(caller["caller"], method["id"])
+                    self.assertEqual(caller["candidates"], [symbols["calculate"]["id"]])
+                    self.assertEqual(self.get("callees", f"{qualified}.run", project=project), [caller])
+                if extension == ".ts":
+                    self.assertEqual(self.get("find", "unscopedMethod", project=project), [])
+
+    def test_kotlin_compact_class_keeps_recovered_symbol(self):
+        diagnostics = self.get("doctor")
+        if ".kt" not in diagnostics["available_extensions"]:
+            self.skipTest("optional parser for .kt unavailable")
+        self.source("Compact.kt", "class Compact { fun run(n: Int): Int { return n } }\n")
+        result = self.get("build")
+        if diagnostics["parsers"][".kt"][1] == "1.1.0":
+            self.assertEqual(result["errors"], 1)
+        method, = self.get("find", "Compact.run")
+        self.assertEqual(method["kind"], "method")
+
+    def test_strict_doctor_reports_missing_dependencies(self):
+        isolated_python = self.base / "python-without-site"
+        isolated_python.write_text('#!/bin/sh\nexec "$AGENT_INDEX_TEST_PYTHON" -S "$@"\n')
+        isolated_python.chmod(0o700)
+        self.env["AGENT_INDEX_PYTHON"] = str(isolated_python)
+        self.env["AGENT_INDEX_TEST_PYTHON"] = sys.executable
+        self.env.pop("PYTHONPATH", None)
+        result = self.cli("doctor", "--require-parsers", check=False)
+        self.assertNotEqual(result.returncode, 0)
+        for name in ("tree-sitter-php", "tree-sitter-java", "tree-sitter-kotlin", "tree-sitter-typescript"):
+            self.assertIn(name, result.stderr)
 
 
 if __name__ == "__main__":

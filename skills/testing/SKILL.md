@@ -1,11 +1,13 @@
 ---
 name: testing
-description: Use when writing, running, debugging or improving automated tests, covering code with tests, or discovering a project's test commands ("покрой тестами", "запусти тесты", "исправь тесты"). Covers PHPUnit/Pest, JUnit/Testcontainers with Gradle/Maven, Vitest/Jest, Go, Python, Rust, Docker- and Makefile-based suites.
+description: Use when selecting, writing or safely running automated tests ("покрой тестами", "запусти тесты"), including PHPUnit/Pest, JUnit/Testcontainers, Vitest/Jest and Make-based suites.
 ---
 
 # Testing
 
 Write meaningful tests, run them only when allowed and safe, report real results. TDD is optional.
+
+For a failing test, use debugging to establish whether the expectation, setup or production behavior is wrong before fixing it. Share test commands and results with verification, which owns the final assessment.
 
 ## 1. Project rules first
 

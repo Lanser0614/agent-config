@@ -1,13 +1,13 @@
 ---
 name: project-discovery
-description: Use when opening or starting work in an unfamiliar or rarely visited repository, before the first change in a session, or when asked to explain a project's architecture, stack, modules, rules, test commands or conventions. Read-only.
+description: Use when project or module context is materially unknown or the user asks to map the stack, project rules, architecture or workflows ("изучи проект", "изучи архитектуру"). Read-only.
 ---
 
 # Project discovery (read-only)
 
 Build a compact, factual model of the repository before changing it. This skill never writes, renames or deletes project files, never changes git state, and never stores project knowledge in global configuration or global memory.
 
-For a small change, inspect the applicable instructions, affected entry point and neighboring code. Reuse verified details from earlier in the session. For substantial implementation or review, use [context selection](references/context-selection.md) to classify the affected module and operation, assess risk and select specialist guidance.
+Inspect the applicable instructions, affected entry point and neighboring code first. Reuse verified details from earlier in the session. When the task spans modules or the relevant technology, domain or risk remains unclear, use [context selection](references/context-selection.md) to identify the evidence still needed.
 
 ## 1. Existing instructions (always first)
 
