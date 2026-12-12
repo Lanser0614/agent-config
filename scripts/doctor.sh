@@ -29,7 +29,7 @@ for f in AGENTS.md README.md CHANGELOG.md .gitignore Makefile \
          scripts/init-project.sh scripts/smoke-test.sh \
          templates/AGENTS.md templates/CLAUDE.md templates/SKILL.md \
          docs/architecture.md docs/configuration.md docs/skills.md docs/migration.md docs/troubleshooting.md \
-         docs/upstream-sources.md docs/licenses/larchanka-skills-MIT.txt scripts/validate-skill.py scripts/validator-python.sh codex-includes.txt; do
+         docs/upstream-sources.md docs/licenses/larchanka-skills-MIT.txt scripts/validate-skill.py scripts/validator-python.sh scripts/indexer-python.sh codex-includes.txt; do
   if [ -f "$REPO_DIR/$f" ]; then :; else fail "missing $f"; fi
 done
 if [ "$N_FAIL" = 0 ]; then ok "required files present"; fi
@@ -79,10 +79,12 @@ section "Indexer"
 if [ ! -x "$INDEX_SRC" ]; then
   fail "indexer CLI is missing or not executable"
 elif command -v python3 >/dev/null 2>&1; then
-  if status="$(AGENT_INDEX_CACHE_ROOT="${AGENT_INDEX_CACHE_ROOT:-$AGENT_HOME/.cache/agent-config}" "$INDEX_SRC" doctor)"; then
+  strict=()
+  if [ "$REPO_ONLY" != 1 ]; then strict+=(--require-parsers); fi
+  if status="$(AGENT_INDEX_CACHE_ROOT="${AGENT_INDEX_CACHE_ROOT:-$AGENT_HOME/.cache/agent-config}" "$INDEX_SRC" doctor ${strict[@]+"${strict[@]}"})"; then
     ok "indexer cache permissions and parsers: $status"
   else
-    fail "indexer CLI or cache diagnostics failed"
+    fail "indexer diagnostics failed; run make update to install missing parsers"
   fi
 else
   warn "indexer requires Python 3.9+; skill installation remains available"
