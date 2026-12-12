@@ -104,6 +104,8 @@ make init-project PROJECT=~/Documents/Workspace/personal/my-project
 | `make test-full` | Запустить тесты индексатора со всеми поддерживаемыми парсерами после установки зависимостей. |
 | `make uninstall DRY_RUN=1`, затем `make uninstall` | Посмотреть план удаления и удалить управляемые ресурсы. |
 
+GitHub Actions запускает `make validate` и `make test` на Ubuntu и macOS для каждого pull request и push в `main` ([workflow](.github/workflows/ci.yml)).
+
 ## Документация
 
 - [Архитектура](docs/architecture.md) — слои инструкций и управляемые ресурсы.

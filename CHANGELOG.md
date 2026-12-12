@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added GitHub Actions CI that runs `make validate` and `make test` on Ubuntu and macOS for pushes to `main` and pull requests.
+
 - Added opt-in parallel development guidance for native Codex and Claude Code subagents and worktree sessions, with separate authorization for integration and cleanup.
 
 - Extended the paired eval runner to Claude Code with an isolated config and temporary skills plugin. Added independent scoring, non-paid runner tests and Laravel, Spring and TypeScript fixtures.
