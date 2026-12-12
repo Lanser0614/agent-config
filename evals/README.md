@@ -3,7 +3,7 @@
 Каждая пара запускает одну модель на одинаковом fixture в двух новых процессах. Оба режима получают текущий `AGENTS.md` и контекст сценария. В `skills` клиент также получает навыки из этого checkout. Сопоставляйте `rules` и `skills` внутри одного клиента с одинаковыми моделью и effort.
 
 - **Codex** использует проектный `AGENTS.md` и `.agents/skills`. Runner отключает пользовательские навыки по путям, встроенные — отдельной настройкой. Оба варианта наследуют те глобальные инструкции и правила Codex, которые клиент применяет поверх `--ignore-user-config`. CLI использует текущую авторизацию. [Документация Codex](https://learn.chatgpt.com/docs/non-interactive-mode)
-- **Claude Code** получает те же правила через `--append-system-prompt-file`. Каждый прогон создаёт отдельный `CLAUDE_CONFIG_DIR` и использует `--bare`, `--restricted`, ограниченный набор инструментов и песочницу для Bash. В режиме `skills` каталог проекта содержит временный plugin `eval-harness`, загружаемый через `--plugin-dir`. Временный plugin даёт навыкам префикс `eval-harness:`. Понадобится `ANTHROPIC_API_KEY` в окружении. Runner не копирует сохранённую авторизацию, а обёртка запуска shell удаляет этот ключ из окружения команд. Управляемые настройки организации могут влиять на доступные возможности Claude Code. [Документация CLI Claude Code](https://code.claude.com/docs/en/cli-reference) · [Песочница Bash](https://code.claude.com/docs/en/sandboxing)
+- **Claude Code** получает те же правила через `--append-system-prompt-file`. Каждый прогон создаёт отдельный `CLAUDE_CONFIG_DIR` и использует `--bare`, `--restricted`, ограниченный набор инструментов и песочницу для Bash. В режиме `skills` каталог проекта содержит временный plugin `eval-harness`, загружаемый через `--plugin-dir`. Временный plugin даёт навыкам префикс `eval-harness:`. Понадобится `ANTHROPIC_API_KEY` в окружении или в файле `.env` в корне репозитория (скопируйте `.env.example`; `.env` исключён из Git, переменные shell имеют приоритет). Runner не копирует сохранённую авторизацию, а обёртка запуска shell удаляет этот ключ из окружения команд. Управляемые настройки организации могут влиять на доступные возможности Claude Code. [Документация CLI Claude Code](https://code.claude.com/docs/en/cli-reference) · [Песочница Bash](https://code.claude.com/docs/en/sandboxing)
 
 Настройки установки и пользовательские каталоги навыков остаются в ведении штатного harness. Runner использует временные каталоги и не удаляет конфигурации пользователя.
 
@@ -27,6 +27,13 @@
 ```bash
 python3 -B evals/run.py verify --agent codex --model gpt-6.2-sol
 python3 -B evals/run.py kafka --agent claude --model sonnet --variant skills
+```
+
+Флаг `--repeat N` запускает N испытаний на каждый вариант и чередует порядок `rules` и `skills` между повторами. Каталоги испытаний называются `rules-1`, `skills-1` и так далее. При N > 1 runner сохраняет `report.json` и печатает сводную таблицу. Сводку по уже сохранённым каталогам строит `python3 -B evals/aggregate.py <каталог>...` (`--json` выводит JSON).
+
+```bash
+python3 -B evals/run.py kafka --agent claude --model sonnet --variant both --repeat 3
+python3 -B evals/aggregate.py /tmp/agent-config-eval-*
 ```
 
 ### Профильные зависимости
