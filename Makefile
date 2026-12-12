@@ -32,4 +32,5 @@ test: ## Run isolated harness, indexer and non-paid eval tests
 	@python3 -B -m unittest discover -s evals/tests -v
 
 test-full: ## Run indexer fixtures and require every supported parser
-	@AGENT_INDEX_REQUIRE_PARSERS=1 python3 -B -m unittest discover -s skills/codebase-indexer/tests -v
+	@interpreter="$$(./scripts/indexer-python.sh)" || exit 1; \
+	  AGENT_INDEX_PYTHON="$$interpreter" AGENT_INDEX_REQUIRE_PARSERS=1 python3 -B -m unittest discover -s skills/codebase-indexer/tests -v

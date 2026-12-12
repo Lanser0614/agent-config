@@ -54,7 +54,7 @@
 
 ### Первый запуск
 
-Понадобятся установленный клиент, Git, `make`, Bash 3.2+ и Python 3.9+ с модулем `venv` (в Ubuntu и Debian может понадобиться `python3-venv`). Tree-sitter и браузерные инструменты подключаются по необходимости. [Требования к инструментам](docs/skills.md)
+Понадобятся установленный клиент, Git, `make`, Bash 3.2+ и Python 3.10+ с модулем `venv` (в Ubuntu и Debian может понадобиться `python3-venv`). `make install` и `make update` автоматически устанавливают Tree-sitter в отдельное окружение. Браузерные инструменты подключаются по необходимости. [Требования к инструментам](docs/skills.md)
 
 При первом запуске `make validate` валидатор использует доступный PyYAML 6.0.3 или автоматически устанавливает его через pip в отдельное окружение в `$XDG_CACHE_HOME/agent-config/validator-6.0.3` (по умолчанию в `~/.cache/agent-config/validator-6.0.3`). Для установки нужен доступ к индексу пакетов или локальный wheel. Режим `DRY_RUN=1` ничего не устанавливает. Перед первой пробной установкой выполните `make validate`.
 
@@ -103,10 +103,10 @@ make init-project PROJECT=~/Documents/Workspace/personal/my-project
 | `make doctor` | Проверить файлы, ссылки и подключение правил. |
 | `make doctor RUNTIME=1` | Дополнить диагностику локальной проверкой контекста Codex без запроса к модели. |
 | `make test` | Запустить изолированные smoke-тесты, тесты индексатора и тесты eval-runner с подставными CLI. |
-| `make test-full` | Запустить тесты индексатора со всеми поддерживаемыми парсерами после установки зависимостей. |
+| `make test-full` | Подготовить окружение и проверить все парсеры индексатора. |
 | `make uninstall DRY_RUN=1`, затем `make uninstall` | Посмотреть план удаления и удалить управляемые ресурсы. |
 
-GitHub Actions запускает `make validate` и `make test` на Ubuntu и macOS для каждого pull request и push в `main` ([workflow](.github/workflows/ci.yml)).
+GitHub Actions запускает `make validate`, `make test-full` и `make test` на Ubuntu и macOS для каждого pull request и push в `main` ([workflow](.github/workflows/ci.yml)).
 
 ## Документация
 

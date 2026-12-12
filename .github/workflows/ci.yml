@@ -32,5 +32,8 @@ jobs:
       - name: Validate repository
         run: make validate
 
+      - name: Require all Tree-sitter grammars
+        run: make test-full
+
       - name: Run tests
         run: make test

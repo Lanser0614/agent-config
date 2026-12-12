@@ -47,6 +47,11 @@ for a in claude codex opencode; do
   if agent_installed "$a"; then ok "$a: $(agent_version "$a")"; else info "$a: not installed (skipped)"; fi
 done
 
+if [ "$DRY_RUN" != 1 ] && { [ "$has_codex" = 1 ] || [ "$has_claude" = 1 ] || [ "$has_opencode" = 1 ]; }; then
+  section "Tree-sitter parsers"
+  AGENT_HOME="$AGENT_HOME" "$REPO_DIR/scripts/indexer-python.sh" >/dev/null || die "indexer setup failed"
+fi
+
 if [ "$DRY_RUN" != "1" ]; then
   mkdir -p "$STATE_DIR"
   [ -w "$STATE_DIR" ] || die "managed state directory is not writable: $STATE_DIR"

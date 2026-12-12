@@ -9,6 +9,7 @@ T="$(mktemp -d "${TMPDIR:-/tmp}/agent-config-smoke.XXXXXX")"
 trap 'rm -rf "$T"' EXIT
 H="$T/home with space"
 export AGENT_HOME="$H" AGENT_CONFIG_AGENTS="claude codex opencode" NO_COLOR=1
+unset AGENT_INDEX_PYTHON AGENT_INDEX_CACHE_ROOT
 unset CODEX_HOME AGENT_CONFIG_STATE_DIR || true
 PASS=0; FAILS=0
 check() { if eval "$2"; then PASS=$((PASS + 1)); echo "PASS  $1"; else FAILS=$((FAILS + 1)); echo "FAIL  $1"; fi; }
@@ -72,6 +73,8 @@ for s in $skills; do
   [ "$s" = testing ] && continue
   check "shared link $s" '[ "$(readlink "$H/.agents/skills/$s")" = "$REPO/skills/$s" ]'
 done
+check "private indexer cache" '[ "$(file_mode "$H/.cache/agent-config")" = 700 ]'
+check "all grammars installed in isolated venv" 'AGENT_INDEX_CACHE_ROOT="$H/.cache/agent-config" AGENT_INDEX_PYTHON="$H/.cache/agent-config/venv/bin/python" "$H/.local/bin/agent-index" doctor --require-parsers >/dev/null'
 check "managed CLI linked" '[ "$(readlink "$H/.local/bin/agent-index")" = "$REPO/skills/codebase-indexer/scripts/agent-index" ]'
 check "CLI manifest entry" 'grep -qF "$H/.local/bin/agent-index" "$H/.local/state/agent-config/manifest.tsv"'
 check "foreign conflicting link untouched" '[ "$(readlink "$H/.agents/skills/testing")" = "$T/elsewhere/testing" ]'
