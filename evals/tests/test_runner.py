@@ -246,3 +246,28 @@ class RunnerTest(unittest.TestCase):
                               os.environ["ANTHROPIC_API_KEY"]), ("first", "second", "from-shell"))
             self.assertNotIn("AGENT_EVAL_EMPTY", os.environ)
         self.assertEqual(run.load_env_file(self.base / "missing.env"), [])
+
+    def test_failed_claude_startup_reports_cli_reason(self):
+        self.fake("claude", "if '--version' not in sys.argv:\n"
+                            "    print(json.dumps({'type':'result','subtype':'error_during_execution','is_error':True,"
+                            "'startup_failure_reason':'sandbox_required_unavailable',"
+                            "'errors':['Sandbox required but unavailable: socat not installed']}))\n"
+                            "    print('Refusing to start without a working sandbox', file=sys.stderr)\n"
+                            "    raise SystemExit(1)\n")
+        result = self.trial("claude")
+        self.assertIn("sandbox_unavailable", result["failures"])
+        self.assertEqual(result["failure_details"], [
+            "startup_failure_reason: sandbox_required_unavailable",
+            "Sandbox required but unavailable: socat not installed",
+            "Refusing to start without a working sandbox"])
+
+    def test_api_error_reports_status_and_billing(self):
+        self.fake("claude", "if '--version' not in sys.argv:\n"
+                            "    print(json.dumps({'type':'result','subtype':'success','is_error':True,"
+                            "'api_error_status':400,'api_error_type':'invalid_request_error',"
+                            "'result':'Credit balance is too low'}))\n"
+                            "    raise SystemExit(1)\n")
+        result = self.trial("claude")
+        self.assertIn("billing_credit_low", result["failures"])
+        self.assertEqual(result["failure_details"][:2],
+                         ["api_error: 400 invalid_request_error", "Credit balance is too low"])

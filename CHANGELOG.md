@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The eval runner records and prints the CLI's own failure reason (`failure_details`, `sandbox_unavailable`) and prints the trial directory with a ready `aggregate.py` command.
+
 - The eval runner reads `ANTHROPIC_API_KEY` and optional eval paths from a git-ignored `.env` in the repository root; added `.env.example`.
 
 - Added `--repeat N` to the eval runner (alternating variant order, `report.json`) and `evals/aggregate.py` for pass rates, skill usage, median time and output tokens across trials.

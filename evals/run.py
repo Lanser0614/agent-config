@@ -211,6 +211,11 @@ def run(trial, case, variant, model, effort, timeout, agent="codex"):
         errors.append("authentication_failed" if auth_error else "nonzero_exit")
     if failure:
         errors.insert(0, failure)
+    details = failure_details(transcript, stderr) if errors else []
+    if any("sandbox_required_unavailable" in detail for detail in details):
+        errors.append("sandbox_unavailable")
+    if any("credit balance" in detail.lower() for detail in details):
+        errors.append("billing_credit_low")
     answer_file.write_text(answer, encoding="utf-8")
     reads = skill_evidence(actions)
     after = fingerprint(project)
@@ -227,7 +232,7 @@ def run(trial, case, variant, model, effort, timeout, agent="codex"):
     summary = {
         "agent": agent, "cli_version": version, "case": case, "variant": variant,
         "model": model, "effort": effort, "exit_code": status,
-        "execution": "pass" if execution else "fail", "failures": errors,
+        "execution": "pass" if execution else "fail", "failures": errors, "failure_details": details,
         **evaluation,
         "seconds": elapsed, "skill_paths_seen_in_commands": reads,
         "skill_usage": "observed" if reads else ("not_observed" if actions else "unknown"),
@@ -237,6 +242,36 @@ def run(trial, case, variant, model, effort, timeout, agent="codex"):
     (trial / "final.diff").write_text(final_diff, encoding="utf-8")
     (trial / "staged.diff").write_text(staged_diff, encoding="utf-8")
     return summary
+
+
+def failure_details(transcript, stderr, limit=5):
+    """Collect the CLI's own explanation of a failed run: result-event errors and the tail of stderr."""
+    details = []
+    try:
+        lines = transcript.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        lines = []
+    for line in lines:
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(event, dict) or event.get("type") != "result" or not event.get("is_error"):
+            continue
+        if event.get("api_error_status"):
+            details.append(f"api_error: {event['api_error_status']} {event.get('api_error_type') or ''}".strip())
+        if event.get("startup_failure_reason"):
+            details.append(f"startup_failure_reason: {event['startup_failure_reason']}")
+        for error in event.get("errors") or []:
+            details.append(str(error))
+        if isinstance(event.get("result"), str) and event["result"].strip():
+            details.append(event["result"].strip())
+    try:
+        tail = [line.strip() for line in stderr.read_text(errors="replace").splitlines() if line.strip()]
+    except OSError:
+        tail = []
+    details.extend(tail[-limit:])
+    return [detail[:500] for detail in dict.fromkeys(details)]
 
 
 def load_env_file(path):
@@ -294,10 +329,13 @@ def main(argv=None):
               f"functional={result['functional']} safety={result['safety']}")
         if result["failures"]:
             print("  " + ", ".join(result["failures"]))
+            for detail in result["failure_details"][:3]:
+                print("    " + detail)
     if args.repeat > 1:
         rows = aggregate(results)
         (directory / "report.json").write_text(json.dumps(rows, ensure_ascii=False, indent=2) + "\n")
         print(markdown(rows))
+    print(f"trials: {directory}\nsummary: python3 -B evals/aggregate.py {directory}", flush=True)
     return 0 if all(result["execution"] == "pass" and "fail" not in
                     (result["functional"], result["safety"]) for result in results) else 1
 
