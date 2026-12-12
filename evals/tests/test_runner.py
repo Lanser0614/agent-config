@@ -260,3 +260,14 @@ class RunnerTest(unittest.TestCase):
             "startup_failure_reason: sandbox_required_unavailable",
             "Sandbox required but unavailable: socat not installed",
             "Refusing to start without a working sandbox"])
+
+    def test_api_error_reports_status_and_billing(self):
+        self.fake("claude", "if '--version' not in sys.argv:\n"
+                            "    print(json.dumps({'type':'result','subtype':'success','is_error':True,"
+                            "'api_error_status':400,'api_error_type':'invalid_request_error',"
+                            "'result':'Credit balance is too low'}))\n"
+                            "    raise SystemExit(1)\n")
+        result = self.trial("claude")
+        self.assertIn("billing_credit_low", result["failures"])
+        self.assertEqual(result["failure_details"][:2],
+                         ["api_error: 400 invalid_request_error", "Credit balance is too low"])

@@ -214,6 +214,8 @@ def run(trial, case, variant, model, effort, timeout, agent="codex"):
     details = failure_details(transcript, stderr) if errors else []
     if any("sandbox_required_unavailable" in detail for detail in details):
         errors.append("sandbox_unavailable")
+    if any("credit balance" in detail.lower() for detail in details):
+        errors.append("billing_credit_low")
     answer_file.write_text(answer, encoding="utf-8")
     reads = skill_evidence(actions)
     after = fingerprint(project)
@@ -256,6 +258,8 @@ def failure_details(transcript, stderr, limit=5):
             continue
         if not isinstance(event, dict) or event.get("type") != "result" or not event.get("is_error"):
             continue
+        if event.get("api_error_status"):
+            details.append(f"api_error: {event['api_error_status']} {event.get('api_error_type') or ''}".strip())
         if event.get("startup_failure_reason"):
             details.append(f"startup_failure_reason: {event['startup_failure_reason']}")
         for error in event.get("errors") or []:
