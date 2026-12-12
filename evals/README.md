@@ -29,6 +29,13 @@ python3 -B evals/run.py verify --agent codex --model gpt-6.2-sol
 python3 -B evals/run.py kafka --agent claude --model sonnet --variant skills
 ```
 
+Флаг `--repeat N` запускает N испытаний на каждый вариант и чередует порядок `rules` и `skills` между повторами. Каталоги испытаний называются `rules-1`, `skills-1` и так далее. При N > 1 runner сохраняет `report.json` и печатает сводную таблицу. Сводку по уже сохранённым каталогам строит `python3 -B evals/aggregate.py <каталог>...` (`--json` выводит JSON).
+
+```bash
+python3 -B evals/run.py kafka --agent claude --model sonnet --variant both --repeat 3
+python3 -B evals/aggregate.py /tmp/agent-config-eval-*
+```
+
 ### Профильные зависимости
 
 - **Laravel.** PHP 8.2+ с `pdo_sqlite`. Скопируйте `fixtures/laravel-after-commit/composer.json` в отдельный временный каталог. Выполните там `composer install --no-plugins --no-scripts`, направив `COMPOSER_HOME` и `COMPOSER_CACHE_DIR` в этот же временный каталог. Укажите абсолютный путь к полученному `vendor/autoload.php` в `AGENT_EVAL_LARAVEL_AUTOLOAD`.

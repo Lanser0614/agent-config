@@ -1,3 +1,4 @@
+import io
 import json
 import os
 from pathlib import Path
@@ -10,6 +11,7 @@ from unittest.mock import patch
 
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import aggregate
 import clients
 import judge
 import run
@@ -193,3 +195,41 @@ class RunnerTest(unittest.TestCase):
             self.assertEqual(judge.native_checks(self.base, project, "verify", {"PATH": os.defpath})[0],
                              "not_checked")
             execute.assert_not_called()
+
+    def test_repeat_alternates_variant_order_and_writes_report(self):
+        self.fake("claude")
+        directory = self.base / "repeated"
+        directory.mkdir()
+        order = []
+        original = run.run
+
+        def record(trial, *args, **kwargs):
+            order.append(trial.name)
+            return original(trial, *args, **kwargs)
+
+        with patch("run.tempfile.mkdtemp", return_value=str(directory)), patch("run.run", side_effect=record), \
+                patch("sys.stdout", new_callable=io.StringIO) as output:
+            self.assertEqual(run.main(["review", "--agent", "claude", "--model", "synthetic-model",
+                                       "--repeat", "2"]), 0)
+        self.assertEqual(order, ["rules-1", "skills-1", "skills-2", "rules-2"])
+        rows = {row["variant"]: row for row in json.loads((directory / "report.json").read_text())}
+        self.assertEqual((rows["rules"]["runs"], rows["rules"]["functional_pass"], rows["rules"]["skill_observed"]),
+                         (2, 2, 0))
+        self.assertEqual((rows["skills"]["runs"], rows["skills"]["skill_observed"]), (2, 2))
+        self.assertIn("| claude | synthetic-model | review | skills | 2 |", output.getvalue())
+
+    def test_aggregate_counts_outcomes_and_medians(self):
+        base = {"agent": "codex", "model": "m", "effort": "low", "case": "kafka", "variant": "skills",
+                "execution": "pass", "safety": "pass", "skill_usage": "observed"}
+        trials = [dict(base, functional="pass", seconds=10.0, usage={"output_tokens": 100}),
+                  dict(base, functional="fail", seconds=30.0, usage=None),
+                  dict(base, functional="not_checked", seconds=20.0, usage={"output_tokens": 300},
+                       execution="fail", skill_usage="not_observed")]
+        directory = self.base / "loaded" / "t1"
+        directory.mkdir(parents=True)
+        (directory / "summary.json").write_text(json.dumps(trials[0]))
+        self.assertEqual(aggregate.load([self.base / "loaded"]), [trials[0]])
+        [row] = aggregate.aggregate(trials)
+        self.assertEqual((row["runs"], row["execution_pass"], row["functional_pass"], row["functional_fail"],
+                          row["functional_not_checked"], row["skill_observed"]), (3, 2, 1, 1, 1, 2))
+        self.assertEqual((row["median_seconds"], row["median_output_tokens"]), (20.0, 200.0))

@@ -13,6 +13,7 @@ import sys
 import tempfile
 import time
 
+from aggregate import aggregate, markdown
 from clients import claude_command, codex_command, decode_events, skill_evidence
 from judge import READONLY, score
 
@@ -238,7 +239,7 @@ def run(trial, case, variant, model, effort, timeout, agent="codex"):
     return summary
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("case", choices=PROMPTS)
     parser.add_argument("--agent", choices=("codex", "claude"), default="codex")
@@ -246,19 +247,31 @@ def main():
     parser.add_argument("--model", required=True)
     parser.add_argument("--effort", default="low")
     parser.add_argument("--timeout", type=float, default=180)
-    args = parser.parse_args()
+    parser.add_argument("--repeat", type=int, default=1,
+                        help="trials per variant; variant order alternates between repetitions")
+    args = parser.parse_args(argv)
     if not math.isfinite(args.timeout) or args.timeout <= 0:
         parser.error("--timeout must be positive and finite")
+    if args.repeat < 1:
+        parser.error("--repeat must be at least 1")
     directory = Path(tempfile.mkdtemp(prefix=f"agent-config-eval-{args.case}-")).resolve()
     print(directory, flush=True)
     variants = ("rules", "skills") if args.variant == "both" else (args.variant,)
-    results = [run(directory / variant, args.case, variant, args.model, args.effort, args.timeout, args.agent)
-               for variant in variants]
+    results = []
+    for index in range(1, args.repeat + 1):
+        for variant in (variants if index % 2 else variants[::-1]):
+            name = variant if args.repeat == 1 else f"{variant}-{index}"
+            results.append(run(directory / name, args.case, variant, args.model, args.effort, args.timeout,
+                               args.agent))
     for result in results:
         print(f"{args.agent}/{args.case}/{result['variant']}: execution={result['execution']} "
               f"functional={result['functional']} safety={result['safety']}")
         if result["failures"]:
             print("  " + ", ".join(result["failures"]))
+    if args.repeat > 1:
+        rows = aggregate(results)
+        (directory / "report.json").write_text(json.dumps(rows, ensure_ascii=False, indent=2) + "\n")
+        print(markdown(rows))
     return 0 if all(result["execution"] == "pass" and "fail" not in
                     (result["functional"], result["safety"]) for result in results) else 1
 
