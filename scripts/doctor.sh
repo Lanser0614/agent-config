@@ -76,7 +76,9 @@ if grep -rIlE '(api[_-]?key|secret|token|password)[[:space:]]*[:=][[:space:]]*[A
 fi
 
 section "Indexer"
-if [ ! -x "$INDEX_SRC" ]; then
+if [ "$REPO_ONLY" != 1 ] && ! indexer_enabled; then
+  info "optional indexer disabled (make update INDEXER=1)"
+elif [ ! -x "$INDEX_SRC" ]; then
   fail "indexer CLI is missing or not executable"
 elif command -v python3 >/dev/null 2>&1; then
   strict=()
@@ -141,7 +143,7 @@ while IFS= read -r s; do
 done < <(skill_names)
 ok "built-in name conflict scan done"
 
-if agent_installed codex || agent_installed claude || agent_installed opencode; then
+if indexer_enabled && { agent_installed codex || agent_installed claude || agent_installed opencode; }; then
   check_link "$INDEX_BIN" "$INDEX_SRC" "indexer CLI"
   if [ "$(manifest_get "$INDEX_BIN")" != "$(printf 'link\t%s' "$INDEX_SRC")" ]; then
     warn "indexer CLI not tracked by manifest; run make update"
@@ -198,7 +200,7 @@ if agent_installed codex; then
 fi
 if agent_installed opencode; then
   f="$OPENCODE_DIR/AGENTS.md"
-  if [ -L "$f" ] && [ "$(readlink "$f")" = "$GLOBAL_AGENTS" ]; then ok "opencode: $f -> $GLOBAL_AGENTS"
+  if [ -L "$f" ] && [ -f "$f" ] && [ "$(manifest_get "$f")" = "$(printf 'link\t%s' "$(readlink "$f")")" ]; then ok "opencode: managed link $f"
   elif has_block "$f"; then ok "opencode: managed block in $f"
   else fail "opencode: global AGENTS.md not connected"; fi
 fi

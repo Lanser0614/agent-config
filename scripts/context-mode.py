@@ -155,6 +155,11 @@ def run(action, dry):
             del managed[client]
         write(MANIFEST, managed)
         require(current(client) == wanted, f"{client}: registration failed")
+    if action != "doctor" and (STATE.parent / "manifest.tsv").is_file():
+        # Refresh only existing managed instructions, never install skills or parsers here.
+        subprocess.run(["bash", "-eu", "-c",
+                        'source "$1"; shift; for client in "$@"; do install_rules "$client" refresh; done; [ "$N_FAIL" = 0 ]',
+                        "context-rules", str(Path(__file__).with_name("lib.sh")), *commands], check=True)
 
 
 if __name__ == "__main__":

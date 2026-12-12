@@ -38,7 +38,7 @@
 
 ### Ежедневная работа
 
-Запустите выбранный клиент из каталога проекта, например `cd ~/Documents/Workspace/personal/my-project && codex` или `cd ~/Documents/Workspace/personal/my-project && claude`.
+Запустите выбранный клиент из каталога проекта, например `cd /path/to/project && codex` или `cd /path/to/project && claude`.
 
 | Запрос | Действие |
 |---|---|
@@ -54,14 +54,13 @@
 
 ### Первый запуск
 
-Понадобятся установленный клиент, Git, `make`, Bash 3.2+ и Python 3.10+ с модулем `venv` (в Ubuntu и Debian может понадобиться `python3-venv`). `make install` и `make update` автоматически устанавливают Tree-sitter в отдельное окружение. Браузерные инструменты подключаются по необходимости. [Требования к инструментам](docs/skills.md)
+Понадобятся установленный клиент, Git, `make`, Bash 3.2+ и Python 3.10+ с модулем `venv` (в Ubuntu и Debian может понадобиться `python3-venv`). По умолчанию поиск работает через `rg`. Для установки навыка `codebase-indexer`, CLI и парсеров Tree-sitter выполните `make install INDEXER=1`. Если индексатор уже установлен через этот репозиторий, `make update` сохранит его. Браузерные инструменты подключаются по необходимости. [Требования к инструментам](docs/skills.md)
 
 При первом запуске `make validate` валидатор использует доступный PyYAML 6.0.3 или автоматически устанавливает его через pip в отдельное окружение в `$XDG_CACHE_HOME/agent-config/validator-6.0.3` (по умолчанию в `~/.cache/agent-config/validator-6.0.3`). Для установки нужен доступ к индексу пакетов или локальный wheel. Режим `DRY_RUN=1` ничего не устанавливает. Перед первой пробной установкой выполните `make validate`.
 
-Клонируйте репозиторий в `~/Documents/agent-config`. Запустите проверку и просмотрите план установки.
+Клонируйте репозиторий в любой каталог и выполняйте команды из его корня. Запустите проверку и просмотрите план установки.
 
 ```bash
-cd ~/Documents/agent-config
 make validate
 make install DRY_RUN=1
 ```
@@ -78,7 +77,6 @@ make doctor RUNTIME=1
 ### Обновление существующей установки
 
 ```bash
-cd ~/Documents/agent-config
 make update DRY_RUN=1
 make update
 ```
@@ -90,8 +88,8 @@ make update
 Если проект уже содержит инструкции, работайте с ними или явно мигрируйте их. Для проекта без инструкций можно создать шаблоны.
 
 ```bash
-make init-project PROJECT=~/Documents/Workspace/personal/my-project DRY_RUN=1
-make init-project PROJECT=~/Documents/Workspace/personal/my-project
+make init-project PROJECT=/path/to/project DRY_RUN=1
+make init-project PROJECT=/path/to/project
 ```
 
 В проекте без инструкций команда создаёт `AGENTS.md` из шаблона и `CLAUDE.md` с импортом `@AGENTS.md`. Затем можно попросить агента «Используй project-discovery и заполни TODO в AGENTS.md». [Миграция существующих инструкций](docs/migration.md)
@@ -120,7 +118,7 @@ GitHub Actions запускает `make validate`, `make test-full` и `make tes
 
 ## Context Mode
 
-Опциональный [Context Mode](https://github.com/mksglu/context-mode) подключается как локальный MCP-сервер. Для него нужны Node.js 24.15+ и npm. Обычные `make install` и `make update` работают без Node.js. После обновления репозитория выполните `make update`, чтобы обновить правила выбора инструментов.
+Опциональный [Context Mode](https://github.com/mksglu/context-mode) подключается как локальный MCP-сервер. Для него нужны Node.js 24.15+ и npm. Обычные `make install` и `make update` работают без Node.js. Для уже подключённых клиентов выполните `make update`. Команды `context-install` и `context-uninstall` обновляют правила только в управляемых инструкциях выбранных клиентов.
 
 ```bash
 # Если используете mise, установите Python 3.12 и Node.js 24 из mise.toml

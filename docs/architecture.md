@@ -56,4 +56,4 @@ Org / managed policy          (вне этого репозитория, все�
 
 - Симлинки по одному skill, а не замена каталога `skills/`: в `~/.agents/skills` и `~/.claude/skills` уже есть сторонние skills (`find-skills`, `grilling`, …).
 - `@import` для Claude, копия для Codex: Codex 0.169 передаёт строки `@path` как обычный текст (проверено через `codex debug prompt-input`).
-- Установщик использует Bash 3.2, Python 3.10+ с PyYAML и Tree-sitter и стандартные утилиты macOS. Индексатор выполняется по запросу через Python, хранит снимки отдельно от установочного manifest и не требует демона.
+- Установщик использует Bash 3.2, Python 3.10+ с PyYAML и стандартные утилиты macOS. Опциональный индексатор с Tree-sitter (`INDEXER=1`) выполняется по запросу через Python, хранит снимки отдельно от установочного manifest и не требует демона.

@@ -235,6 +235,7 @@ def run(trial, case, variant, model, effort, timeout, agent="codex"):
         "execution": "pass" if execution else "fail", "failures": errors, "failure_details": details,
         **evaluation,
         "seconds": elapsed, "skill_paths_seen_in_commands": reads,
+        "reference_paths_seen_in_commands": skill_evidence(actions, references=True),
         "skill_usage": "observed" if reads else ("not_observed" if actions else "unknown"),
         "changed_files": changed, "git_changed": git_changed, "actions": actions, "usage": usage,
     }
