@@ -23,3 +23,7 @@ AGENTS.override.md
 # Editors
 .idea/
 .vscode/
+
+# Python bytecode
+__pycache__/
+*.pyc

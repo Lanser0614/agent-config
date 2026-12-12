@@ -81,10 +81,15 @@ agent_version() {
 
 # ---------- skills ----------
 
+indexer_enabled() {
+  [ "${INDEXER:-}" = 1 ] || [ "$(manifest_get "$INDEX_BIN")" = "$(printf 'link\t%s' "$INDEX_SRC")" ]
+}
+
 skill_names() {
   local d
   for d in "$SKILLS_SRC"/*/; do
     [ -d "$d" ] || continue
+    if [ "$d" = "$SKILLS_SRC/codebase-indexer/" ] && [ "${REPO_ONLY:-0}" != 1 ] && ! indexer_enabled; then continue; fi
     basename "$d"
   done
 }
@@ -295,6 +300,7 @@ codex_block_content() {
   done < <(codex_includes)
   printf '<!-- source: %s -->\n' "$GLOBAL_AGENTS"
   cat "$GLOBAL_AGENTS"
+  context_rules codex "$CODEX_DIR/config.toml"
 }
 
 # Print the current body of the managed block in FILE (without markers).
@@ -307,4 +313,75 @@ claude_import_line() {
   local p="$GLOBAL_AGENTS"
   case "$p" in "$HOME"/*) p="~/${p#"$HOME"/}" ;; esac
   printf '@%s\n' "$(printf '%s' "$p" | sed 's/ /\\ /g')"
+}
+
+# Only the matching managed MCP profile receives this guidance.
+context_rules() {
+  local state="$STATE_DIR/context-mode/clients.json"
+  [ -f "$state" ] || return 0
+  python3 -B - "$state" "$1" "$2" <<'PYTHON'
+import json, sys
+from pathlib import Path
+state, client, profile = sys.argv[1:]
+if json.loads(Path(state).read_text()).get(client, {}).get("path") == profile:
+    print("\n## Context Mode\n")
+    print("Use ctx_batch for large diagnostics and ctx_search for follow-ups within this worktree. "
+          "Use session for isolation and project only for deliberate cross-worktree searches. "
+          "Keep short commands direct. Apply project permissions to MCP. Never index sensitive data "
+          "or raw production logs. Verify snippets against source. Fall back to local search.")
+PYTHON
+}
+
+install_rules() {
+  local client="$1" target content src inc problem
+  case "$client" in
+    codex) target="$CODEX_DIR/AGENTS.md" ;;
+    claude) target="$CLAUDE_DIR/CLAUDE.md" ;;
+    opencode) target="$OPENCODE_DIR/AGENTS.md" ;;
+    *) return 1 ;;
+  esac
+  if [ "${2:-}" = refresh ]; then
+    [ -n "$(manifest_get "$target")" ] || return 0
+    if [ ! -L "$target" ] && ! has_block "$target"; then return 0; fi
+  fi
+  content="$(mktemp "${TMPDIR:-/tmp}/agent-config.XXXXXX")"
+  case "$client" in
+    claude)
+      claude_import_line > "$content"
+      context_rules claude "$AGENT_HOME/.claude.json" >> "$content"
+      ;;
+    codex)
+      if [ -s "$CODEX_DIR/AGENTS.override.md" ]; then
+        warn "codex: $CODEX_DIR/AGENTS.override.md exists and shadows AGENTS.md; global rules will not load until it is removed or merged"
+      fi
+      # Codex does not resolve @imports: embed RTK.md, listed includes and global rules in one managed block.
+      while IFS= read -r inc; do
+        case "$inc" in /*) ;; *) continue ;; esac
+        if [ -s "$inc" ]; then info "codex: embedding $inc"; else info "codex: no file at $inc (skipped)"; fi
+      done < <(codex_includes)
+      while IFS= read -r problem; do warn "codex include: $problem"; done < <(codex_include_problems)
+      codex_block_content > "$content"
+      ;;
+    opencode)
+      context_rules opencode "$OPENCODE_DIR/opencode.json" > "$content"
+      if [ -L "$target" ] || [ ! -e "$target" ]; then
+        src="$GLOBAL_AGENTS"
+        if [ -s "$content" ]; then
+          src="$STATE_DIR/context-mode/opencode-rules.md"
+          if [ "$DRY_RUN" != 1 ]; then
+            local staged
+            staged="$(mktemp "$src.XXXXXX")"
+            cat "$GLOBAL_AGENTS" "$content" > "$staged"
+            mv "$staged" "$src"
+          fi
+        fi
+        ensure_link "$src" "$target" "$client" || true
+        rm -f "$content"
+        return 0
+      fi
+      cat "$GLOBAL_AGENTS" >> "$content"
+      ;;
+  esac
+  ensure_block "$target" "$content" "$client" || true
+  rm -f "$content"
 }

@@ -9,7 +9,7 @@ T="$(mktemp -d "${TMPDIR:-/tmp}/agent-config-smoke.XXXXXX")"
 trap 'rm -rf "$T"' EXIT
 H="$T/home with space"
 export AGENT_HOME="$H" AGENT_CONFIG_AGENTS="claude codex opencode" NO_COLOR=1
-unset AGENT_INDEX_PYTHON AGENT_INDEX_CACHE_ROOT
+unset INDEXER AGENT_INDEX_PYTHON AGENT_INDEX_CACHE_ROOT
 unset CODEX_HOME AGENT_CONFIG_STATE_DIR || true
 PASS=0; FAILS=0
 check() { if eval "$2"; then PASS=$((PASS + 1)); echo "PASS  $1"; else FAILS=$((FAILS + 1)); echo "FAIL  $1"; fi; }
@@ -67,6 +67,8 @@ check "dry-run changed nothing" '[ "$(snap)" = "$before" ]'
 check "dry-run wrote no manifest" '[ ! -e "$H/.local/state/agent-config/manifest.tsv" ]'
 
 echo "== install"
+check "core install without indexer" 'q "$SCRIPTS/install.sh" && [ ! -e "$H/.cache/agent-config/venv" ] && [ ! -L "$H/.agents/skills/codebase-indexer" ] && [ ! -L "$H/.local/bin/agent-index" ]'
+check "opt in to indexer" 'INDEXER=1 q "$SCRIPTS/install.sh"'
 check "install exits 0" 'q "$SCRIPTS/install.sh"'
 for s in $skills; do
   check "claude link $s" '[ "$(readlink "$H/.claude/skills/$s")" = "$REPO/skills/$s" ]'
@@ -81,7 +83,7 @@ check "foreign conflicting link untouched" '[ "$(readlink "$H/.agents/skills/tes
 check "conflict reported" 'grep -q "foreign symlink" "$T/last.log"'
 check "foreign skill untouched" '[ -f "$H/.claude/skills/foreign/SKILL.md" ]'
 check "claude original line kept" 'head -n1 "$H/.claude/CLAUDE.md" | grep -qx "@RTK.md"'
-check "claude import added" 'grep -q "^@.*agent-config/AGENTS.md$" "$H/.claude/CLAUDE.md"'
+check "claude import added" 'grep -q "^@.*/AGENTS.md$" "$H/.claude/CLAUDE.md"'
 check "codex original kept" 'head -n2 "$H/.codex/AGENTS.md" | tail -n1 | grep -qx "keep me"'
 check "codex copy present" 'grep -q "^# Global Agent Instructions" "$H/.codex/AGENTS.md"'
 check "RTK.md embedded in codex block" 'grep -qx "RTK RULE ONE" "$H/.codex/AGENTS.md"'
@@ -100,9 +102,19 @@ echo "== idempotency"
 s1="$(snap)"; m1="$(shasum < "$H/.local/state/agent-config/manifest.tsv")"
 check "second install exits 0" 'q "$SCRIPTS/install.sh"'
 check "second install changed nothing" '[ "$(snap)" = "$s1" ]'
+check "indexer retained on reinstall" '[ -L "$H/.agents/skills/codebase-indexer" ] && [ -L "$H/.local/bin/agent-index" ]'
 check "manifest stable" '[ "$(shasum < "$H/.local/state/agent-config/manifest.tsv")" = "$m1" ]'
 check "single managed block in codex" '[ "$(grep -c "agent-config:begin" "$H/.codex/AGENTS.md")" = 1 ]'
 check "RTK content not duplicated" '[ "$(grep -c "RTK RULE ONE" "$H/.codex/AGENTS.md")" = 1 ]'
+
+echo "== scoped Context Mode rules"
+ctx="$H/.local/state/agent-config/context-mode"
+mkdir -p "$ctx"
+printf '{"codex":{"path":"%s/.codex/config.toml"}}\n' "$H" > "$ctx/clients.json"
+check "Codex receives managed context guidance" 'q "$SCRIPTS/install.sh" && grep -q ctx_batch "$H/.codex/AGENTS.md"'
+check "other profiles keep core instructions" '! grep -q ctx_batch "$H/.claude/CLAUDE.md" "$H/.config/opencode/AGENTS.md"'
+rm "$ctx/clients.json"
+check "Codex returns to core rules" 'q "$SCRIPTS/install.sh" && ! grep -q ctx_batch "$H/.codex/AGENTS.md"'
 
 echo "== RTK freshness"
 printf 'RTK RULE TWO\n' >> "$H/.codex/RTK.md"
@@ -257,6 +269,7 @@ check "manifest cleared" '[ ! -e "$H/.local/state/agent-config/manifest.tsv" ]'
 echo "== fresh home (no prior config)"
 H2="$T/fresh"; mkdir -p "$H2"
 check "install into empty home" 'AGENT_HOME="$H2" q "$SCRIPTS/install.sh"'
+check "core doctor without parsers" 'AGENT_HOME="$H2" q "$SCRIPTS/doctor.sh" && [ ! -e "$H2/.cache/agent-config/venv" ]'
 check "opencode global is a symlink" '[ "$(readlink "$H2/.config/opencode/AGENTS.md")" = "$REPO/AGENTS.md" ]'
 check "created CLAUDE.md removed on uninstall" 'AGENT_HOME="$H2" q "$SCRIPTS/uninstall.sh" && [ ! -e "$H2/.claude/CLAUDE.md" ] && [ ! -e "$H2/.codex/AGENTS.md" ] && [ ! -L "$H2/.config/opencode/AGENTS.md" ]'
 

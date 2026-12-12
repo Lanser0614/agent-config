@@ -2,6 +2,8 @@ import importlib.util
 import os
 import json
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -11,6 +13,31 @@ SCRIPT = Path(__file__).resolve().parents[1] / "scripts/context-mode.py"
 
 
 class ContextMode(unittest.TestCase):
+    def test_only_managed_profiles_get_rules_and_removal_restores_link(self):
+        self.prepare()
+        lib = SCRIPT.with_name("lib.sh")
+        os.environ["PATH"] = str(Path(sys.executable).parent) + os.pathsep + os.defpath
+        subprocess.run(["bash", "-eu", "-c",
+                        'source "$1"; for c in codex claude opencode; do install_rules "$c"; done',
+                        "setup", str(lib)], check=True)
+        codex = self.home / ".codex/AGENTS.md"
+        claude = self.home / ".claude/CLAUDE.md"
+        opencode = self.home / ".config/opencode/AGENTS.md"
+        original = opencode.resolve()
+        self.assertNotIn("ctx_batch", original.read_text())
+        self.cm.run("install", False)
+        self.cm.run("update", False)
+        self.assertNotIn("ctx_batch", codex.read_text())
+        for rules in (claude, opencode):
+            self.assertEqual(rules.read_text().count("ctx_batch"), 1)
+        os.environ["CONTEXT_AGENTS"] = "opencode"
+        self.cm.run("uninstall", False)
+        self.assertEqual(opencode.resolve(), original)
+        self.assertIn("ctx_batch", claude.read_text())
+        os.environ["CONTEXT_AGENTS"] = "claude"
+        self.cm.run("uninstall", False)
+        self.assertNotIn("ctx_batch", claude.read_text())
+
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)

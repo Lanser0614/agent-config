@@ -7,7 +7,7 @@ help: ## Show available commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  make %-14s %s\n", $$1, $$2}'
 	@echo "  Options: DRY_RUN=1 (install/update/uninstall/init-project), RUNTIME=1 (doctor), PROJECT=/path"
 
-install: ## Link global instructions and skills into installed agents
+install: ## Link global instructions and skills (INDEXER=1 adds Tree-sitter)
 	@$(SCRIPTS)/install.sh $(if $(DRY_RUN),--dry-run)
 
 doctor: ## Diagnose configuration (RUNTIME=1 adds local agent introspection)

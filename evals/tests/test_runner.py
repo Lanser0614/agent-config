@@ -136,6 +136,17 @@ class RunnerTest(unittest.TestCase):
         self.assertIn("missing_cli", result["failures"])
         self.assertTrue((self.base / "claude-review-rules/summary.json").is_file())
 
+    def test_reference_paths_are_separate_from_skill_reads(self):
+        actions = [
+            {"status": "completed", "command": "cat skills/data-store-engineering/references/redis.md"},
+            {"status": "completed", "tool": "Read", "input": {"file_path": "references/relational.md"}},
+            {"status": "completed", "command": "cat references/missing.md", "exit_code": 1},
+            {"status": "completed", "command": "cat skills/testing/SKILL.md"},
+        ]
+        self.assertEqual(clients.skill_evidence(actions), ["testing"])
+        self.assertEqual(clients.skill_evidence(actions, references=True),
+                         ["data-store-engineering/references/redis.md", "references/relational.md"])
+
     def test_claude_failed_turn_and_unsuccessful_skill_call(self):
         events = [
             {"type": "assistant", "message": {"content": [

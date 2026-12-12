@@ -153,16 +153,20 @@ def decode_events(agent, path):
     return actions, list(dict.fromkeys(errors)), answer, usage
 
 
-def skill_evidence(actions):
+def skill_evidence(actions, *, references=False):
     names = set()
     pattern = r"([a-z0-9-]+|\{[a-z0-9,-]+\})/SKILL\.md"
     for action in actions:
         if action.get("status") != "completed" or action.get("exit_code", 0) != 0:
             continue
         inputs = action.get("input", {})
-        if action.get("tool") == "Skill" and isinstance(inputs.get("skill"), str):
+        if not references and action.get("tool") == "Skill" and isinstance(inputs.get("skill"), str):
             names.add(inputs["skill"])
         text = action.get("command") or inputs.get("file_path") or inputs.get("command") or ""
-        if isinstance(text, str):
+        if not isinstance(text, str):
+            continue
+        if references:
+            names.update(re.findall(r"(?:[a-z0-9-]+/)?references/[a-zA-Z0-9_./-]+\.md", text))
+        else:
             names.update(name for match in re.findall(pattern, text) for name in match.strip("{}").split(","))
     return sorted(names)
