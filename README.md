@@ -117,3 +117,16 @@ GitHub Actions запускает `make validate`, `make test-full` и `make tes
 - [Диагностика](docs/troubleshooting.md) — решение проблем с подключением и выбором навыков.
 - [Eval-сценарии](evals/README.md) — сравнение Codex и Claude Code с инженерными навыками и без них.
 - [Источники и лицензии](docs/upstream-sources.md) — атрибуция заимствованных материалов.
+
+## Context Mode
+
+Опциональный [Context Mode](https://github.com/mksglu/context-mode) подключается как локальный MCP-сервер. Для него нужны Node.js 24.15+ и npm. Обычные `make install` и `make update` работают без Node.js. После обновления репозитория выполните `make update`, чтобы обновить правила выбора инструментов.
+
+```bash
+# Пример для Codex. Для разового запуска с mise можно использовать mise exec node@24 -- make ...
+make context-install CONTEXT_AGENTS=codex DRY_RUN=1
+make context-install CONTEXT_AGENTS=codex
+make context-doctor
+```
+
+Перезапустите клиент. Попросите «Вызови ctx_stats» или «Используй ctx_batch для анализа вывода тестов, затем ctx_search для поиска повторяющихся ошибок». [Клиенты, ограничения и отключение](docs/context-mode.md)

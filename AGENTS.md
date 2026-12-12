@@ -28,6 +28,8 @@ Precedence: organization/managed policies > project instructions (`AGENTS.md`, `
 - Do not reread unchanged files or repeat failed commands without a new strategy. Reuse discovered context.
 - Batch related operations; run independent ones in parallel when safe.
 - Keep key decisions and constraints in view across long tasks. Stop exploring once you know enough.
+- When Context Mode MCP is available, prefer ctx_batch for large related diagnostic outputs and ctx_search for follow-ups (worktree scope by default, session for isolated runs). Use project scope only for intentional cross-worktree searches. Keep short commands direct or use RTK once. Use codebase-indexer for symbols and callers.
+- Apply the same command permissions and project limits to MCP. Never index secrets, personal data or raw production logs. Verify snippets against current source before editing. Fall back to targeted local commands if unavailable. Use ctx_stats for output savings, not billing.
 - Never trade correctness or security for fewer tokens.
 
 ## 4. Implementation
