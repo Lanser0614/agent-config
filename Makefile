@@ -29,9 +29,18 @@ init-project: ## Create missing AGENTS.md/CLAUDE.md: make init-project PROJECT=/
 test: ## Run isolated harness, indexer and non-paid eval tests
 	@$(SCRIPTS)/smoke-test.sh
 	@python3 -B -m unittest discover -s skills/parallel-development/tests -v
+	@python3 -B -m unittest discover -s tests -v
 	@python3 -B -m unittest discover -s skills/codebase-indexer/tests -v
 	@python3 -B -m unittest discover -s evals/tests -v
 
 test-full: ## Run indexer fixtures and require every supported parser
 	@interpreter="$$(./scripts/indexer-python.sh)" || exit 1; \
 	  AGENT_INDEX_PYTHON="$$interpreter" AGENT_INDEX_REQUIRE_PARSERS=1 python3 -B -m unittest discover -s skills/codebase-indexer/tests -v
+
+.PHONY: context-install context-doctor context-update context-uninstall
+context-install: ## Register optional Context Mode MCP (CONTEXT_AGENTS=codex,claude,opencode)
+context-doctor: ## Check managed registrations and MCP tools
+context-update: ## Reconcile managed clients with pinned package and current Node
+context-uninstall: ## Disconnect managed Context Mode entries, preserving local data
+context-install context-doctor context-update context-uninstall:
+	@python3 -B $(SCRIPTS)/context-mode.py $(@:context-%=%) $(if $(filter 1,$(DRY_RUN)),--dry-run)

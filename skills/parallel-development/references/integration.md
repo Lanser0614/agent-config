@@ -24,3 +24,13 @@ For a new manual batch intended for combined integration and removal, use [workt
 2. Review each worker's changes and commits. Stop workers, watchers and services using the directories. Confirm all intended changes are committed and the workers are released. The helper cannot detect idle processes. Never auto-stage files or remove ignored data to pass preflight.
 3. Run `python3 <skill>/scripts/worktrees.py finish SESSION` for a preview. Confirm the checkout, target branch and worker tips. Only when authorized for local merges (including merge commits) and cleanup, repeat with `--apply --check COMMAND ARG...`. Supply a real project-approved combined check, for example `--check make test`. Never use a placeholder check. If no safe check exists, keep the worktrees.
 4. Merges run sequentially. A conflict leaves Git's merge state for review. Failed checks leave integrated commits on the target. Never reset automatically. Resolve under project rules and run finish again. Cleanup checks ancestry and cleanliness again before normal removal. If interrupted, inspect remaining paths and report partial progress. Branches and remote refs stay intact.
+
+## Separate stages
+
+For helper-managed sessions use `status SESSION` even during conflicts. Use `integrate SESSION --apply` for authorized local merges, `verify SESSION --apply --check COMMAND ARG...` for the combined check and `cleanup SESSION --apply` for separately authorized cleanup. Omit `--apply` for a preview. Stop workers before mutation. Cleanup requires an exact match with the successfully verified target and worker commits. If blocked by ignored files, keep them and retry cleanup after review.
+
+For finish or cleanup, only with explicit permission to discard inspected generated output, pass one `--allow-artifact NAME` per fully ignored root directory before `--check`. Supported names are vendor, node_modules, .gradle, build and target. Permission covers those names across all workers. Inspect each tree first. Preserve unknown files. Filename guards cannot detect arbitrary user data.
+
+## Context Mode
+
+When available, use worktree-scoped searches and unique source labels per worker. Record actual MCP session IDs and source labels in the handoff. Keep Git operations independent of MCP. For a separate explicit Parallel context cleanup request, verify ownership and completion first. Call ctx_purge once per authorized session ID (session field, events only) and separately per verified unique source label (source field, project-wide label matching). Never guess IDs from Git paths, purge shared labels or pass project=true. If unavailable or ambiguous, report what was retained. Report the actual tool results separately from Git cleanup.

@@ -25,5 +25,7 @@ When the user requests combined integration and cleanup, use the [session helper
 | Parallel status | Report task, worker, base, path, branch, verification and blockers. |
 | Parallel review | Inspect worker diffs read-only and report findings with paths and lines. |
 | Parallel integrate | Use the authorized local integration method and run combined checks. Commits and publishing require their own authorization. |
+| Parallel verify | Run the approved combined check on integrated session commits and record their exact IDs. |
 | Parallel cleanup | Remove only eligible, session-owned worktrees after verifying the work is preserved. Keep dirty, active or unintegrated work. |
 | Parallel finish / объедини и удали папки | Follow [Parallel finish](references/integration.md#parallel-finish). For authorized manual batches use the helper from setup through combined checks and removal. |
+| Parallel context cleanup | Follow the separate [Context Mode procedure](references/integration.md#context-mode). |

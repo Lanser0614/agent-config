@@ -79,3 +79,48 @@ class Worktrees(unittest.TestCase):
 
     def test_during_checks(self):
         self.finish(code=f"from pathlib import Path; Path({str(self.b / '.env')!r}).touch()")
+
+    def stage(self, action, *extra, ok=True):
+        flags = [] if action == "status" else ["--apply"]
+        return self.call(self.root, sys.executable, CLI, action, "demo", *flags, *extra, success=ok)
+
+    def test_separate_stages_and_stale_verification(self):
+        self.stage("cleanup", ok=False)
+        self.stage("integrate")
+        self.stage("cleanup", ok=False)
+        self.stage("verify", "--check", sys.executable, "-c", "pass")
+        self.commit(self.root, "new", "changed")
+        self.stage("cleanup", ok=False)
+        self.stage("verify", "--check", sys.executable, "-c", "pass")
+        self.stage("cleanup")
+        self.stage("cleanup")
+        self.assertIn("removed", self.stage("status"))
+
+    def test_ignored_artifact_requires_opt_in_and_protects_secrets(self):
+        self.commit(self.b, ".gitignore", ".env\nvendor/\n")
+        vendor = self.b / "vendor"
+        vendor.mkdir()
+        (vendor / "autoload.php").touch()
+        self.stage("integrate")
+        self.stage("verify", "--check", sys.executable, "-c", "pass")
+        self.stage("cleanup", ok=False)
+        secret = vendor / ".env.local"
+        secret.touch()
+        self.stage("cleanup", "--allow-artifact", "vendor", ok=False)
+        self.assertTrue(secret.exists() and self.a.exists())
+        self.assertIn("vendor", self.stage("status"))
+        secret.unlink()
+        self.stage("cleanup", "--allow-artifact", "vendor")
+        self.assertFalse(self.b.exists())
+
+    def test_failed_recheck_invalidates_success(self):
+        self.stage("integrate")
+        self.stage("verify", "--check", sys.executable, "-c", "pass")
+        self.stage("verify", "--check", sys.executable, "-c", "raise SystemExit(1)", ok=False)
+        self.stage("cleanup", ok=False)
+
+    def test_hidden_local_edit_blocks_removal(self):
+        self.call(self.b, "git", "update-index", "--assume-unchanged", "b")
+        (self.b / "b").write_text("private change")
+        self.finish()
+        self.assertEqual((self.b / "b").read_text(), "private change")

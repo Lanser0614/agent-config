@@ -28,6 +28,8 @@ Precedence: organization/managed policies > project instructions (`AGENTS.md`, `
 - Do not reread unchanged files or repeat failed commands without a new strategy. Reuse discovered context.
 - Batch related operations; run independent ones in parallel when safe.
 - Keep key decisions and constraints in view across long tasks. Stop exploring once you know enough.
+- When Context Mode MCP is available, prefer ctx_batch for large related diagnostic outputs and ctx_search for follow-ups (worktree scope by default, session for isolated runs). Use project scope only for intentional cross-worktree searches. Keep short commands direct or use RTK once. Use codebase-indexer for symbols and callers.
+- Apply the same command permissions and project limits to MCP. Never index secrets, personal data or raw production logs. Verify snippets against current source before editing. Fall back to targeted local commands if unavailable. Use ctx_stats for output savings, not billing.
 - Never trade correctness or security for fewer tokens.
 
 ## 4. Implementation
@@ -85,7 +87,7 @@ Final report, short: what changed, key files, checks run with real results, rema
 | Используй субагентов / ispolzuy subagents / subagentlardan foydalan | Delegate suitable work within the authorized scope; no branch or worktree creation |
 | Сделай в worktree / sdelay v worktree / worktree orqali qil | Use a separate worktree according to project rules |
 | Parallel finish / объедини и удали папки | Use parallel-development for authorized local merges including merge commits, combined checks and cleanup of released session worktrees. No publication or branch deletion. |
-| Parallel status / review / integrate / cleanup | Report, review read-only, integrate locally, or clean up eligible worktrees respectively |
+| Parallel status / review / integrate / verify / cleanup | Report, review read-only, integrate locally, verify merged commits, or clean up eligible worktrees respectively |
 | Исправь / isprav / tuzat (with a failure, symptom or regression) | `debugging`, then fix and verify |
 | Проверь / prover / tekshir (after implementation) | `verification`: inspect the diff, run applicable safe checks, report results |
 | Проверь / prover / tekshir (standalone) | Inspect and report on the named object. Clarify if the object is unclear |
