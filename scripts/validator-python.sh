@@ -19,6 +19,8 @@ else
     echo "Python 3.9+ required" >&2
     exit 1
   }
+  # The indexer requires a private agent-config cache even when venv creates it first.
+  umask 077
   python3 -I -m venv "$env_dir" >&2 || {
     echo "Python venv required (python3-venv on Ubuntu/Debian)" >&2
     exit 1
