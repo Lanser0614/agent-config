@@ -89,9 +89,9 @@ skill_names() {
   done
 }
 
-# Parse skill metadata as YAML using the system Ruby/Psych.
+# Parse skill metadata as YAML using PyYAML.
 validate_skill() {
-  ruby "$REPO_DIR/scripts/validate-skill.rb" "$1" 2>&1
+  "$VALIDATOR_PYTHON" -I "$REPO_DIR/scripts/validate-skill.py" "$1" 2>&1
 }
 
 # ---------- manifest ----------

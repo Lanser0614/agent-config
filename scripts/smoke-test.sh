@@ -31,6 +31,7 @@ snap() { (cd "$H" && find . -print0 | sort -z | xargs -0 ls -ld 2>/dev/null | aw
 orig_claude="$(cat "$H/.claude/CLAUDE.md")"; orig_codex="$(cat "$H/.codex/AGENTS.md")"; orig_oc="$(cat "$H/.config/opencode/AGENTS.md")"
 
 echo "== repo validation"
+VALIDATOR_PYTHON="$(bash "$SCRIPTS/validator-python.sh")"
 check "doctor --repo-only passes" 'q "$SCRIPTS/doctor.sh" --repo-only'
 for required in implementation debugging engineering-review project-discovery \
   project-change-intelligence codebase-indexer browser-testing testing verification \
@@ -40,18 +41,22 @@ for required in implementation debugging engineering-review project-discovery \
 done
 mkdir -p "$T/invalid-yaml"
 printf -- '---\nname: invalid-yaml\ndescription: [unclosed\n---\n' > "$T/invalid-yaml/SKILL.md"
-check "malformed skill YAML rejected" '! q ruby "$SCRIPTS/validate-skill.rb" "$T/invalid-yaml"'
+check "malformed skill YAML rejected" '! q "$VALIDATOR_PYTHON" -I "$SCRIPTS/validate-skill.py" "$T/invalid-yaml"'
+printf -- '---\nname: invalid-yaml\nname: invalid-yaml\ndescription: ok\n---\n' > "$T/invalid-yaml/SKILL.md"
+check "duplicate keys rejected" '! q "$VALIDATOR_PYTHON" -I "$SCRIPTS/validate-skill.py" "$T/invalid-yaml" && grep -q "duplicate YAML keys" "$T/last.log"'
+printf -- '---\r\nname: invalid-yaml\r\ndescription: >\r\n  multiline\r\n  description\r\n---\r\n' > "$T/invalid-yaml/SKILL.md"
+check "multiline YAML with CRLF accepted" 'q "$VALIDATOR_PYTHON" -I "$SCRIPTS/validate-skill.py" "$T/invalid-yaml"'
 mkdir -p "$T/invalid-skill"
 printf -- '---\nname: testing\ndescription: duplicate name\n---\n' > "$T/invalid-skill/SKILL.md"
-check "name mismatch prevents duplicate name" '! q ruby "$SCRIPTS/validate-skill.rb" "$T/invalid-skill"'
+check "name mismatch prevents duplicate name" '! q "$VALIDATOR_PYTHON" -I "$SCRIPTS/validate-skill.py" "$T/invalid-skill"'
 printf -- '---\nname: invalid-skill\ndescription: checks references\n---\n\n[missing](references/absent.md)\n' > "$T/invalid-skill/SKILL.md"
-check "broken skill reference rejected" '! q ruby "$SCRIPTS/validate-skill.rb" "$T/invalid-skill"'
+check "broken skill reference rejected" '! q "$VALIDATOR_PYTHON" -I "$SCRIPTS/validate-skill.py" "$T/invalid-skill"'
 printf '%s\n' '| Репозиторий | Ревизия | Лицензия |' '|---|---|---|' \
   '| [org/fake](https://github.com/org/fake) | [main](https://github.com/org/fake/commit/main) | [MIT](licenses/fake.txt) |' > "$T/sources.md"
-check "missing upstream license rejected" '! q ruby "$SCRIPTS/validate-skill.rb" --sources "$T/sources.md" && grep -q "broken local link licenses/fake.txt" "$T/last.log"'
+check "missing upstream license rejected" '! q "$VALIDATOR_PYTHON" -I "$SCRIPTS/validate-skill.py" --sources "$T/sources.md" && grep -q "broken local link licenses/fake.txt" "$T/last.log"'
 mkdir -p "$T/licenses"
 printf 'license fixture\n' > "$T/licenses/fake.txt"
-check "unpinned upstream revision rejected" '! q ruby "$SCRIPTS/validate-skill.rb" --sources "$T/sources.md" && grep -q "invalid revision or license reference" "$T/last.log"'
+check "unpinned upstream revision rejected" '! q "$VALIDATOR_PYTHON" -I "$SCRIPTS/validate-skill.py" --sources "$T/sources.md" && grep -q "invalid revision or license reference" "$T/last.log"'
 
 
 echo "== dry-run install"
