@@ -181,7 +181,7 @@ if agent_installed codex; then
   while IFS= read -r inc; do
     case "$inc" in /*) ;; *) continue ;; esac
     if [ -s "$inc" ]; then
-      if block_body "$f" 2>/dev/null | grep -qF "source: $inc"; then ok "codex: include embedded ($inc)"
+      if block_body "$f" 2>/dev/null | grep -F "source: $inc" >/dev/null; then ok "codex: include embedded ($inc)"
       else fail "codex: $inc exists but is not embedded (run make update)"; fi
     else
       info "codex: no file at $inc (include skipped)"

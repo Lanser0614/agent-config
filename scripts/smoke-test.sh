@@ -114,6 +114,8 @@ check "update refreshes RTK copy" 'grep -qx "RTK RULE TWO" "$H/.codex/AGENTS.md"
 echo "== codex includes"
 I="$T/includes.txt"
 printf 'EXTRA RULE ONE\n' > "$H/extra rules.md"
+# Ensure doctor consumes the entire block even when a match precedes a full pipe.
+awk 'BEGIN { for (i = 0; i < 10000; i++) print "extra instruction" }' >> "$H/extra rules.md"
 printf '# comment\n\n  ~/extra rules.md  \n%s\n' "$H/.codex/RTK.md" > "$I"
 check "update with includes exits 0" 'AGENT_CONFIG_CODEX_INCLUDES="$I" q "$SCRIPTS/update.sh"'
 check "listed include embedded once" '[ "$(grep -c "^EXTRA RULE ONE$" "$H/.codex/AGENTS.md")" = 1 ]'
