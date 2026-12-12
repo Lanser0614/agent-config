@@ -84,6 +84,7 @@ Final report, short: what changed, key files, checks run with real results, rema
 | Сделай параллельно / sdelay parallelno / parallel bajar | `parallel-development`: split independent work; use worktrees only if authorized |
 | Используй субагентов / ispolzuy subagents / subagentlardan foydalan | Delegate suitable work within the authorized scope; no branch or worktree creation |
 | Сделай в worktree / sdelay v worktree / worktree orqali qil | Use a separate worktree according to project rules |
+| Parallel finish / объедини и удали папки | Use parallel-development for authorized local merges including merge commits, combined checks and cleanup of released session worktrees. No publication or branch deletion. |
 | Parallel status / review / integrate / cleanup | Report, review read-only, integrate locally, or clean up eligible worktrees respectively |
 | Исправь / isprav / tuzat (with a failure, symptom or regression) | `debugging`, then fix and verify |
 | Проверь / prover / tekshir (after implementation) | `verification`: inspect the diff, run applicable safe checks, report results |

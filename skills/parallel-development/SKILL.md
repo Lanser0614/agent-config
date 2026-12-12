@@ -9,6 +9,8 @@ Standard development uses one primary implementation agent on the current checko
 
 ## Run the requested workflow
 
+When the user requests combined integration and cleanup, use the [session helper](references/integration.md#parallel-finish) from the start. A single explicit request may cover local merges including merge commits and cleanup after checks. Worker commits and publishing still require permission.
+
 1. Confirm the repository, relevant project instructions, scope and authorizations. Decide which tasks are independent, dependent or conflicting. Common API contracts, migrations, test services or invariants can require serial work even when file paths differ.
 2. Use native read-only specialists for explicitly delegated research or review when useful. Give each parallel implementation worker an isolated, verified writable checkout and a bounded task contract. When the client cannot provide that access, use separate native sessions in authorized checkouts, or sequence the work. See [worktree setup and client capabilities](references/worktrees.md).
 3. Keep at most three active implementation workers by default, bounded by actual need and client limits. Follow an explicit user limit within those constraints. Keep coordination with the primary agent and avoid recursive spawning. See [task contracts, roles and test isolation](references/coordination.md).
@@ -24,3 +26,4 @@ Standard development uses one primary implementation agent on the current checko
 | Parallel review | Inspect worker diffs read-only and report findings with paths and lines. |
 | Parallel integrate | Use the authorized local integration method and run combined checks. Commits and publishing require their own authorization. |
 | Parallel cleanup | Remove only eligible, session-owned worktrees after verifying the work is preserved. Keep dirty, active or unintegrated work. |
+| Parallel finish / объедини и удали папки | Follow [Parallel finish](references/integration.md#parallel-finish). For authorized manual batches use the helper from setup through combined checks and removal. |

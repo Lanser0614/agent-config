@@ -28,6 +28,7 @@ init-project: ## Create missing AGENTS.md/CLAUDE.md: make init-project PROJECT=/
 
 test: ## Run isolated harness, indexer and non-paid eval tests
 	@$(SCRIPTS)/smoke-test.sh
+	@python3 -B -m unittest discover -s skills/parallel-development/tests -v
 	@python3 -B -m unittest discover -s skills/codebase-indexer/tests -v
 	@python3 -B -m unittest discover -s evals/tests -v
 
