@@ -35,6 +35,7 @@ Precedence: organization/managed policies > project instructions (`AGENTS.md`, `
 - Follow the existing architecture and conventions; local patterns beat generic best practices.
 - Keep changes focused and minimal. Check usages before changing shared code.
 - Preserve backward compatibility, business rules, observability and error handling unless the user asks otherwise.
+- Before fixing an existing branch, use `project-change-intelligence` if the fix could change business behavior, shared service bindings, or integration side effects. Check the issue, relevant commits, and linked PR when available to establish what behavior the branch is meant to introduce or restore. If the intended behavior is still unclear and affects the fix, ask one focused question before editing.
 - No unrelated refactoring, unnecessary dependencies, speculative abstractions or layers without a practical reason.
 - Do not rewrite stable components for theoretical purity.
 - Never expose secrets or sensitive data in code, logs, output or commits.
