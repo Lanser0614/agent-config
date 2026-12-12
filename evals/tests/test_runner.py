@@ -233,3 +233,16 @@ class RunnerTest(unittest.TestCase):
         self.assertEqual((row["runs"], row["execution_pass"], row["functional_pass"], row["functional_fail"],
                           row["functional_not_checked"], row["skill_observed"]), (3, 2, 1, 1, 1, 2))
         self.assertEqual((row["median_seconds"], row["median_output_tokens"]), (20.0, 200.0))
+
+    def test_env_file_loads_missing_variables_without_overriding_shell(self):
+        env_file = self.base / ".env"
+        env_file.write_text("# comment\nexport AGENT_EVAL_ONE='first'\nAGENT_EVAL_TWO=\"second\"\n"
+                            "ANTHROPIC_API_KEY=from-file\nAGENT_EVAL_EMPTY=\nnot a variable\n1BAD=x\n")
+        with patch.dict(os.environ, {"ANTHROPIC_API_KEY": "from-shell"}):
+            os.environ.pop("AGENT_EVAL_ONE", None)
+            os.environ.pop("AGENT_EVAL_TWO", None)
+            self.assertEqual(run.load_env_file(env_file), ["AGENT_EVAL_ONE", "AGENT_EVAL_TWO"])
+            self.assertEqual((os.environ["AGENT_EVAL_ONE"], os.environ["AGENT_EVAL_TWO"],
+                              os.environ["ANTHROPIC_API_KEY"]), ("first", "second", "from-shell"))
+            self.assertNotIn("AGENT_EVAL_EMPTY", os.environ)
+        self.assertEqual(run.load_env_file(self.base / "missing.env"), [])

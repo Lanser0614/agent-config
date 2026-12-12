@@ -1,6 +1,7 @@
 # Never commit secrets, sessions or machine state
 .env
 .env.*
+!.env.example
 *.pem
 *.key
 *.p12

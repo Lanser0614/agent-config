@@ -239,6 +239,29 @@ def run(trial, case, variant, model, effort, timeout, agent="codex"):
     return summary
 
 
+def load_env_file(path):
+    """Read KEY=VALUE lines into os.environ without overriding variables that are already set."""
+    if not path.is_file():
+        return []
+    loaded = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("export "):
+            line = line[len("export "):].lstrip()
+        key, sep, value = line.partition("=")
+        key, value = key.strip(), value.strip()
+        if not sep or not key.replace("_", "").isalnum() or not (key[0].isalpha() or key[0] == "_"):
+            continue
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+            value = value[1:-1]
+        if value and key not in os.environ:
+            os.environ[key] = value
+            loaded.append(key)
+    return loaded
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("case", choices=PROMPTS)
@@ -254,6 +277,9 @@ def main(argv=None):
         parser.error("--timeout must be positive and finite")
     if args.repeat < 1:
         parser.error("--repeat must be at least 1")
+    loaded = load_env_file(ROOT / ".env")
+    if loaded:
+        print(f"loaded from .env: {', '.join(loaded)}", flush=True)
     directory = Path(tempfile.mkdtemp(prefix=f"agent-config-eval-{args.case}-")).resolve()
     print(directory, flush=True)
     variants = ("rules", "skills") if args.variant == "both" else (args.variant,)

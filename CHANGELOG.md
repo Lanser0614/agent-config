@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The eval runner reads `ANTHROPIC_API_KEY` and optional eval paths from a git-ignored `.env` in the repository root; added `.env.example`.
+
 - Added `--repeat N` to the eval runner (alternating variant order, `report.json`) and `evals/aggregate.py` for pass rates, skill usage, median time and output tokens across trials.
 
 - Added GitHub Actions CI that runs `make validate` and `make test` on Ubuntu and macOS for pushes to `main` and pull requests.
