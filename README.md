@@ -123,7 +123,10 @@ GitHub Actions запускает `make validate`, `make test-full` и `make tes
 Опциональный [Context Mode](https://github.com/mksglu/context-mode) подключается как локальный MCP-сервер. Для него нужны Node.js 24.15+ и npm. Обычные `make install` и `make update` работают без Node.js. После обновления репозитория выполните `make update`, чтобы обновить правила выбора инструментов.
 
 ```bash
-# Пример для Codex. Для разового запуска с mise можно использовать mise exec node@24 -- make ...
+# Если используете mise, установите Python 3.12 и Node.js 24 из mise.toml
+mise install
+
+# Пример для Codex с активированным mise
 make context-install CONTEXT_AGENTS=codex DRY_RUN=1
 make context-install CONTEXT_AGENTS=codex
 make context-doctor
