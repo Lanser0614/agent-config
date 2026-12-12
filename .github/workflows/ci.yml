@@ -29,10 +29,6 @@ jobs:
         with:
           python-version: "3.12"
 
-      - uses: ruby/setup-ruby@v1
-        with:
-          ruby-version: "3.3"
-
       - name: Validate repository
         run: make validate
 

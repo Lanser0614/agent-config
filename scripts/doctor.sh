@@ -29,7 +29,7 @@ for f in AGENTS.md README.md CHANGELOG.md .gitignore Makefile \
          scripts/init-project.sh scripts/smoke-test.sh \
          templates/AGENTS.md templates/CLAUDE.md templates/SKILL.md \
          docs/architecture.md docs/configuration.md docs/skills.md docs/migration.md docs/troubleshooting.md \
-         docs/upstream-sources.md docs/licenses/larchanka-skills-MIT.txt scripts/validate-skill.rb codex-includes.txt; do
+         docs/upstream-sources.md docs/licenses/larchanka-skills-MIT.txt scripts/validate-skill.py scripts/validator-python.sh codex-includes.txt; do
   if [ -f "$REPO_DIR/$f" ]; then :; else fail "missing $f"; fi
 done
 if [ "$N_FAIL" = 0 ]; then ok "required files present"; fi
@@ -51,6 +51,7 @@ for t in help install doctor update uninstall validate init-project test test-fu
 done
 ok "Makefile targets present"
 
+VALIDATOR_PYTHON="$(bash "$REPO_DIR/scripts/validator-python.sh")" || exit 1
 count=0
 while IFS= read -r s; do
   count=$((count + 1))
@@ -58,12 +59,12 @@ while IFS= read -r s; do
 done < <(skill_names)
 info "$count skills in $SKILLS_SRC"
 
-if msg="$(ruby "$REPO_DIR/scripts/validate-skill.rb" --sources "$REPO_DIR/docs/upstream-sources.md" 2>&1)"; then
+if msg="$("$VALIDATOR_PYTHON" -I "$REPO_DIR/scripts/validate-skill.py" --sources "$REPO_DIR/docs/upstream-sources.md" 2>&1)"; then
   ok "upstream revisions and license links valid"
 else
   fail "$msg"
 fi
-if msg="$(ruby "$REPO_DIR/scripts/validate-skill.rb" --links "$REPO_DIR/README.md" "$REPO_DIR"/docs/*.md "$REPO_DIR"/evals/*.md 2>&1)"; then
+if msg="$("$VALIDATOR_PYTHON" -I "$REPO_DIR/scripts/validate-skill.py" --links "$REPO_DIR/README.md" "$REPO_DIR"/docs/*.md "$REPO_DIR"/evals/*.md 2>&1)"; then
   ok "documentation links valid"
 else
   fail "$msg"

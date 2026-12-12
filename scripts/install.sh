@@ -31,6 +31,7 @@ info "state: $STATE_DIR"
 
 section "Validate source"
 [ -f "$GLOBAL_AGENTS" ] || die "missing $GLOBAL_AGENTS"
+VALIDATOR_PYTHON="$(DRY_RUN="$DRY_RUN" bash "$REPO_DIR/scripts/validator-python.sh")" || exit 1
 bad=0
 while IFS= read -r s; do
   if msg="$(validate_skill "$SKILLS_SRC/$s")"; then ok "skill $s"; else fail "$msg"; bad=1; fi
