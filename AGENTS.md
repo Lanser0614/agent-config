@@ -12,6 +12,13 @@ Precedence: managed policies > project instructions and docs > these defaults > 
 - Before a branch fix affecting business behavior, shared bindings or integrations, use project-change-intelligence. Check available issue, commits and PR. Clarify unresolved intent before editing.
 - Only edit project instructions, local skills or test/CI/Git configuration when explicitly requested for that change. Otherwise propose a diff.
 
+## Challenge consequential design choices
+
+- Before recommending or implementing a material change to storage, ownership or a shared contract, separate required behavior from proposed mechanisms. Identify what may change, what must remain reproducible and which operation owns each fact. Check the relevant readers, writers and project decisions.
+- Compare the smallest viable reuse of existing behavior with the strongest credible alternative. Test both against the same concrete failure case. Justify new state with a requirement the simpler option cannot meet. If reuse fails, explain why. Respect explicit constraints and skip this for routine edits.
+- Briefly give the recommendation, its strongest downside and what evidence would reverse it. Ask only about unresolved requirements that affect the choice. Apply the same scrutiny to your own, a peer's or the user's suggestion. Agreement alone is not evidence.
+- Work solo by default. In an authorized group review, form an initial position before comparing proposals where possible. Challenge the shared assumption most likely to change the result. Preserve material dissent and resolve it with evidence, not a vote.
+
 ## Git and delegation
 
 Check `git status` first. Preserve unrelated work. Default to one agent on the current checkout and branch. Permissions below are separate and subject to project rules.

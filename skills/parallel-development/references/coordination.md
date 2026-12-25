@@ -1,5 +1,15 @@
 # Dependencies, task contracts and test isolation
 
+## Compare designs before splitting implementation
+
+When several participants are already authorized to assess a consequential design, share the same goal, constraints and relevant sources. Keep this phase read-only. Use separate initial assessments where available. In a shared thread, disclose proposals already seen and check a different assumption. Never invent independent opinions.
+
+1. Trace one concrete example through the current code. Identify the existing source of truth, its owner and the smallest change that could work.
+2. Exchange the strongest counterexample to each proposal, including your own. Check whether a simpler option loses a required guarantee or a more complex one protects an unconfirmed assumption. Cite a source or label the uncertainty.
+3. Compare behavior, compatibility, rollout and maintenance on the same example. Record the deciding fact, accepted risk and condition for revisiting the choice. If one business decision changes the outcome, ask that question. Otherwise continue within the original scope.
+
+Participants may agree. No extra agent, approval, implementation or Git operation is implied by a design discussion.
+
 ## Decompose before launching
 
 | Task relationship | Handling |
